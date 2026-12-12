@@ -5,8 +5,10 @@ from uuid import uuid4
 from sqlmodel import Session
 
 from app.models.hosted_zone import HostedZone
+from app.repositories import dns_records as records
 from app.repositories import hosted_zones as repo
 from app.schemas.hosted_zones import Vpc, ZoneCreate, ZoneDetail, ZoneList, ZoneUpdate
+from app.services.dns_seeds import seed_example_records
 from app.services.session_access import begin_write, require_session
 
 ZONE_LIMIT = 30
@@ -29,6 +31,10 @@ SEED_ZONES = (
 
 
 class ZoneNotFound(Exception):
+    pass
+
+
+class ZoneNotEmpty(Exception):
     pass
 
 
@@ -67,14 +73,16 @@ def _validate_vpcs(zone_type: str, ids: list[str]) -> None:
         raise InvalidZone("vpc_ids", "Choose distinct VPCs from the available list.")
 
 
-def _summary(zone: HostedZone, ids: list[str]) -> ZoneDetail:
+def _summary(zone: HostedZone, ids: list[str], count: int) -> ZoneDetail:
     return ZoneDetail(
         id=zone.id,
         name=zone.name,
         description=zone.description,
         zone_type="private" if zone.zone_type == "private" else "public",
         vpc_ids=ids,
-        record_count=0,
+        tier=zone.tier,
+        tags=zone.tags,
+        record_count=count,
     )
 
 
@@ -87,6 +95,8 @@ def _create(db: Session, workspace_id: str, data: ZoneCreate, now: int) -> ZoneD
         name=name,
         description=data.description,
         zone_type=data.zone_type,
+        tier=data.tier,
+        tags=data.tags,
         created_at=now,
         updated_at=now,
     )
@@ -94,12 +104,15 @@ def _create(db: Session, workspace_id: str, data: ZoneCreate, now: int) -> ZoneD
     db.flush()
     ids = sorted(data.vpc_ids)
     repo.set_vpcs(db, zone, ids)
-    return _summary(zone, ids)
+    records.add_defaults(db, zone, now)
+    return _summary(zone, ids, records.count_records(db, workspace_id, zone.id))
 
 
 def seed_zones(db: Session, workspace_id: str, now: int) -> None:
     for seed in SEED_ZONES:
-        _create(db, workspace_id, seed, now)
+        zone = _create(db, workspace_id, seed, now)
+        if seed.name == "example.com":
+            seed_example_records(db, zone.id, zone.name, now)
 
 
 def reset_zones(db: Session, workspace_id: str, now: int) -> int:
@@ -112,7 +125,10 @@ def list_zones(db: Session, token: str | None) -> ZoneList:
     with db.begin():
         db.connection().exec_driver_sql("BEGIN")
         _, workspace, _ = require_session(db, token, int(time()))
-        items = [_summary(zone, ids) for zone, ids in repo.list_zones(db, workspace.id)]
+        items = [
+            _summary(zone, ids, count)
+            for zone, ids, count in repo.list_zones(db, workspace.id)
+        ]
         return ZoneList(items=items, total=len(items))
 
 
@@ -121,7 +137,7 @@ def list_vpcs(db: Session, token: str | None) -> tuple[Vpc, ...]:
     return VPCS
 
 
-def _owned_zone(db: Session, workspace_id: str, zone_id: str) -> HostedZone:
+def require_owned_zone(db: Session, workspace_id: str, zone_id: str) -> HostedZone:
     zone = repo.find_zone(db, workspace_id, zone_id)
     if zone is None:
         raise ZoneNotFound
@@ -132,8 +148,12 @@ def get_zone(db: Session, token: str | None, zone_id: str) -> ZoneDetail:
     with db.begin():
         db.connection().exec_driver_sql("BEGIN")
         _, workspace, _ = require_session(db, token, int(time()))
-        zone = _owned_zone(db, workspace.id, zone_id)
-        return _summary(zone, repo.vpc_ids(db, workspace.id, zone_id))
+        zone = require_owned_zone(db, workspace.id, zone_id)
+        return _summary(
+            zone,
+            repo.vpc_ids(db, workspace.id, zone_id),
+            records.count_records(db, workspace.id, zone_id),
+        )
 
 
 def create_zone(db: Session, token: str | None, data: ZoneCreate) -> ZoneDetail:
@@ -153,7 +173,7 @@ def update_zone(
         begin_write(db)
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
-        zone = _owned_zone(db, workspace.id, zone_id)
+        zone = require_owned_zone(db, workspace.id, zone_id)
         fields = data.model_fields_set
         ids = repo.vpc_ids(db, workspace.id, zone_id)
         if "vpc_ids" in fields:
@@ -162,13 +182,20 @@ def update_zone(
             repo.set_vpcs(db, zone, ids)
         if "description" in fields:
             zone.description = data.description
+        if "tier" in fields:
+            zone.tier = data.tier
+        if "tags" in fields:
+            zone.tags = data.tags
         if fields:
             zone.updated_at = now
-        return _summary(zone, ids)
+        return _summary(zone, ids, records.count_records(db, workspace.id, zone_id))
 
 
 def delete_zone(db: Session, token: str | None, zone_id: str) -> None:
     with db.begin():
         begin_write(db)
         _, workspace, _ = require_session(db, token, int(time()))
-        db.delete(_owned_zone(db, workspace.id, zone_id))
+        zone = require_owned_zone(db, workspace.id, zone_id)
+        if records.has_user_records(db, workspace.id, zone_id):
+            raise ZoneNotEmpty
+        db.delete(zone)

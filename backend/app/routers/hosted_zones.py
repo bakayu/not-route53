@@ -33,6 +33,14 @@ def register_zone_errors(app: FastAPI) -> None:
     ) -> JSONResponse:
         return error_response(404, "ZONE_NOT_FOUND", "Hosted zone not found.")
 
+    @app.exception_handler(zones.ZoneNotEmpty)
+    async def zone_not_empty(
+        _request: Request, _error: zones.ZoneNotEmpty
+    ) -> JSONResponse:
+        return error_response(
+            409, "ZONE_NOT_EMPTY", "Delete the zone's non-default record sets first."
+        )
+
     @app.exception_handler(zones.ZoneLimitReached)
     async def zone_limit(
         _request: Request, _error: zones.ZoneLimitReached
@@ -96,7 +104,15 @@ def update_zone(
 @router.delete(
     "/hosted-zones/{zone_id}",
     status_code=204,
-    responses={**UNAUTHORIZED, **NOT_FOUND, **WRITE_ERRORS},
+    responses={
+        **UNAUTHORIZED,
+        **NOT_FOUND,
+        **WRITE_ERRORS,
+        409: {
+            "model": ErrorResponse,
+            "description": "Hosted zone contains user records",
+        },
+    },
 )
 def delete_zone(db: Database, token: SessionToken, zone_id: str) -> Response:
     zones.delete_zone(db, token, zone_id)

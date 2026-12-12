@@ -8,10 +8,12 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pytest import MonkeyPatch
+from sqlalchemy import text
 from sqlmodel import Session, select
 
 from app.database import create_database_engine
 from app.main import create_app
+from app.models.dns_record import DnsRecordSet
 from app.models.hosted_zone import HostedZone, ZoneVpcAssociation
 from app.models.workspace import DemoSession, User, Workspace
 from app.routers.auth import COOKIE_NAME
@@ -68,7 +70,7 @@ def test_crud_and_private_association_validation(
         public = _create(client, " Public.Example.NET. ")
         assert public.status_code == 201
         assert public.json()["name"] == "public.example.net."
-        assert public.json()["record_count"] == 0
+        assert public.json()["record_count"] == 2
         assert _create(client, "public.example.net").json()["id"] != public.json()["id"]
 
         for name, zone_type, ids in [
@@ -167,6 +169,7 @@ def test_isolation_reset_and_account_cascades(
         with Session(engine) as db:
             assert len(db.exec(select(HostedZone)).all()) == 4
             assert len(db.exec(select(ZoneVpcAssociation)).all()) == 1
+            assert len(db.exec(select(DnsRecordSet)).all()) == 17
     finally:
         engine.dispose()
 
@@ -269,3 +272,153 @@ def test_failed_association_write_rolls_back_zone_edit(
         )
         assert response.status_code == 500
         assert client.get(endpoint).json() == zone
+
+
+def test_zone_metadata_and_record_counts(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    path = _migrate(tmp_path, monkeypatch)
+    with TestClient(create_app(path)) as client:
+        _register(client, "owner")
+        created = client.post(
+            ZONES,
+            headers=ORIGIN,
+            json={
+                "name": "metadata.example.net",
+                "zone_type": "public",
+                "tier": "advanced",
+                "tags": {"environment": "preview", "purpose": ""},
+            },
+        )
+        assert created.status_code == 201
+        zone = created.json()
+        endpoint = f"{ZONES}/{zone['id']}"
+        assert zone["tier"] == "advanced"
+        assert zone["tags"] == {"environment": "preview", "purpose": ""}
+        assert zone["record_count"] == 2
+        assert any(item == zone for item in client.get(ZONES).json()["items"])
+        for invalid in (
+            {"tier": "premium"},
+            {"tags": {" ": "invalid"}},
+            {"tags": {"key": "x" * 129}},
+            {"tags": {str(index): "" for index in range(11)}},
+        ):
+            assert (
+                client.patch(endpoint, headers=ORIGIN, json=invalid).status_code == 422
+            )
+        patched = client.patch(
+            endpoint, headers=ORIGIN, json={"description": "Still tagged"}
+        )
+        assert patched.json()["tags"] == zone["tags"]
+        assert patched.json()["tier"] == "advanced"
+        assert (
+            client.patch(endpoint, headers=ORIGIN, json={"tags": {}}).json()["tags"]
+            == {}
+        )
+
+        engine = create_database_engine(path)
+        try:
+            with Session(engine) as db, db.begin():
+                defaults = db.exec(
+                    select(DnsRecordSet).where(DnsRecordSet.zone_id == zone["id"])
+                ).all()
+                assert {item.record_type for item in defaults} == {"NS", "SOA"}
+                assert all(
+                    item.is_default and item.name == zone["name"] for item in defaults
+                )
+                db.add(
+                    DnsRecordSet(
+                        id="test-user-record",
+                        zone_id=zone["id"],
+                        name="www.metadata.example.net.",
+                        record_type="A",
+                        ttl=300,
+                        values=["192.0.2.1"],
+                        is_default=False,
+                        created_at=1,
+                        updated_at=1,
+                    )
+                )
+            assert client.get(endpoint).json()["record_count"] == 3
+            assert client.delete(endpoint, headers=ORIGIN).status_code == 409
+            assert client.get(endpoint).json()["record_count"] == 3
+            assert (
+                client.post("/api/workspace/reset", headers=ORIGIN).status_code == 200
+            )
+            assert client.get(endpoint).status_code == 404
+            assert sorted(
+                item["record_count"] for item in client.get(ZONES).json()["items"]
+            ) == [2, 2, 2, 11]
+            with Session(engine) as db:
+                assert len(db.exec(select(DnsRecordSet)).all()) == 17
+        finally:
+            engine.dispose()
+
+
+def test_record_backfill_preserves_existing_zone_and_vpc(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    path = _migrate(tmp_path, monkeypatch, "0002")
+    token = token_urlsafe(32)
+    now = int(time())
+    engine = create_database_engine(path)
+    try:
+        with Session(engine) as db, db.begin():
+            db.add(
+                User(
+                    id="prior-user",
+                    username="prior",
+                    password_hash="unused-fixture",
+                    created_at=now,
+                )
+            )
+            db.flush()
+            db.add(
+                Workspace(
+                    id="prior-workspace",
+                    user_id="prior-user",
+                    display_name="prior",
+                    created_at=now,
+                )
+            )
+            db.flush()
+            db.add(
+                DemoSession(
+                    token_hash=sha256(token.encode()).hexdigest(),
+                    workspace_id="prior-workspace",
+                    created_at=now,
+                    expires_at=now + 3600,
+                )
+            )
+            db.connection().execute(
+                text(
+                    """
+                INSERT INTO hosted_zones (id, workspace_id, name, description, zone_type, created_at, updated_at)
+                VALUES ('existing-zone', 'prior-workspace', 'existing.example.net.', 'Preserved', 'private', :now, :now)
+                """
+                ),
+                {"now": now},
+            )
+            db.add(ZoneVpcAssociation(zone_id="existing-zone", vpc_id="vpc-demo-east"))
+        command.upgrade(Config(str(CONFIG)), "head")
+        with TestClient(create_app(path)) as client:
+            client.cookies.set(COOKIE_NAME, token)
+            assert client.get(f"{ZONES}/existing-zone").json() == {
+                "id": "existing-zone",
+                "name": "existing.example.net.",
+                "description": "Preserved",
+                "zone_type": "private",
+                "vpc_ids": ["vpc-demo-east"],
+                "tier": "standard",
+                "tags": {},
+                "record_count": 2,
+            }
+            assert (
+                client.delete(f"{ZONES}/existing-zone", headers=ORIGIN).status_code
+                == 204
+            )
+        with Session(engine) as db:
+            assert not db.exec(select(DnsRecordSet)).all()
+            assert not db.exec(select(ZoneVpcAssociation)).all()
+    finally:
+        engine.dispose()

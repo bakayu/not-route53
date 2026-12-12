@@ -97,6 +97,7 @@ def test_sqlite_configuration_and_first_migration(
                 "alembic_version",
                 "sessions",
                 "hosted_zones",
+                "dns_record_sets",
                 "zone_vpc_associations",
                 "users",
                 "workspaces",

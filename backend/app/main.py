@@ -16,6 +16,8 @@ from app.database import create_database_engine, get_session
 from app.errors import ErrorResponse, error_response, register_error_handlers
 from app.routers.auth import register_auth_errors
 from app.routers.auth import router as auth_router
+from app.routers.dns_records import register_record_errors
+from app.routers.dns_records import router as record_router
 from app.routers.hosted_zones import register_zone_errors
 from app.routers.hosted_zones import router as zone_router
 
@@ -49,6 +51,8 @@ def create_app(database_path: Path | None = None) -> FastAPI:
     application.include_router(auth_router)
     register_zone_errors(application)
     application.include_router(zone_router)
+    register_record_errors(application)
+    application.include_router(record_router)
 
     @application.get(
         "/health",

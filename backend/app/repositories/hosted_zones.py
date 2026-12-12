@@ -4,12 +4,22 @@ from sqlalchemy import func
 from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Session, col, delete, select
 
+from app.models.dns_record import DnsRecordSet
 from app.models.hosted_zone import HostedZone, ZoneVpcAssociation
 
 
-def list_zones(db: Session, workspace_id: str) -> list[tuple[HostedZone, list[str]]]:
+def list_zones(
+    db: Session, workspace_id: str
+) -> list[tuple[HostedZone, list[str], int]]:
+    record_count = (
+        select(func.count())
+        .select_from(DnsRecordSet)
+        .where(DnsRecordSet.zone_id == col(HostedZone.id))
+        .correlate(HostedZone)
+        .scalar_subquery()
+    )
     zones = db.exec(
-        select(HostedZone)
+        select(HostedZone, record_count)
         .where(HostedZone.workspace_id == workspace_id)
         .order_by(col(HostedZone.name), col(HostedZone.id))
     ).all()
@@ -22,7 +32,7 @@ def list_zones(db: Session, workspace_id: str) -> list[tuple[HostedZone, list[st
     by_zone: dict[str, list[str]] = defaultdict(list)
     for zone_id, vpc_id in associations:
         by_zone[zone_id].append(vpc_id)
-    return [(zone, by_zone[zone.id]) for zone in zones]
+    return [(zone, by_zone[zone.id], count) for zone, count in zones]
 
 
 def find_zone(db: Session, workspace_id: str, zone_id: str) -> HostedZone | None:
