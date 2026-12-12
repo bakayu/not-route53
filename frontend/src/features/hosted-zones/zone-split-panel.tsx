@@ -1,12 +1,13 @@
 "use client";
 
+import { panelLabels } from "@/components/panel-labels";
 import SplitPanel from "@cloudscape-design/components/split-panel";
 import { useQuery } from "@tanstack/react-query";
 import { ZoneSummary } from "./zone-summary";
 import { useZoneUi } from "./zone-ui";
 import { zonesQuery } from "./zones";
 
-export function ZoneSplitPanel() {
+export function ZoneSplitPanel({ columns }: { columns: number }) {
   const { data } = useQuery(zonesQuery);
   const { selectedIds } = useZoneUi();
   const selected =
@@ -14,22 +15,15 @@ export function ZoneSplitPanel() {
   return (
     <SplitPanel
       header="Hosted zone details"
-      closeBehavior="hide"
+      closeBehavior="collapse"
       i18nStrings={{
         closeButtonAriaLabel: "Close hosted zone details",
         openButtonAriaLabel: "Open hosted zone details",
-        preferencesTitle: "Panel preferences",
-        preferencesPositionLabel: "Panel position",
-        preferencesPositionSide: "Side",
-        preferencesPositionBottom: "Bottom",
-        preferencesConfirm: "Confirm",
-        preferencesCancel: "Cancel",
-        preferencesCloseAriaLabel: "Close preferences",
-        resizeHandleAriaLabel: "Resize details panel",
+        ...panelLabels,
       }}
     >
       {selected.length === 1 ? (
-        <ZoneSummary zone={selected[0]} />
+        <ZoneSummary columns={columns} zone={selected[0]} />
       ) : (
         <p>{selected.length} hosted zones selected</p>
       )}

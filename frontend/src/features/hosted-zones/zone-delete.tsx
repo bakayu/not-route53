@@ -20,14 +20,14 @@ export function ZoneDelete({
   onDeleted: () => void;
 }) {
   const client = useQueryClient();
-  const { setNotice, setSelectedIds } = useZoneUi();
+  const { addNotice, setSelectedIds } = useZoneUi();
   const deletion = api.useMutation("delete", "/api/hosted-zones/{zone_id}", {
     async onSuccess() {
       setSelectedIds([]);
       onDeleted();
       await client.invalidateQueries({ queryKey: zonesQuery.queryKey });
       client.removeQueries({ queryKey: zoneQuery(zone.id).queryKey });
-      setNotice("Hosted zone deleted.");
+      addNotice("Hosted zone deleted.", zoneName(zone.name));
     },
   });
   return (

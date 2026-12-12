@@ -126,6 +126,43 @@ export interface paths {
         patch: operations["update_zone_api_hosted_zones__zone_id__patch"];
         trace?: never;
     };
+    "/api/hosted-zones/{zone_id}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Records */
+        get: operations["list_records_api_hosted_zones__zone_id__records_get"];
+        put?: never;
+        /** Create Record */
+        post: operations["create_record_api_hosted_zones__zone_id__records_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hosted-zones/{zone_id}/records/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Record */
+        get: operations["get_record_api_hosted_zones__zone_id__records__record_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Record */
+        delete: operations["delete_record_api_hosted_zones__zone_id__records__record_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Record */
+        patch: operations["update_record_api_hosted_zones__zone_id__records__record_id__patch"];
+        trace?: never;
+    };
     "/api/mock/vpcs": {
         parameters: {
             query?: never;
@@ -241,6 +278,66 @@ export interface components {
         };
         /** Format: password */
         Password: string;
+        /** RecordCreate */
+        RecordCreate: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            record_type: components["schemas"]["RecordType"];
+            /** @default 300 */
+            ttl: components["schemas"]["Ttl"];
+            values: components["schemas"]["RecordValues"];
+        };
+        /** RecordDetail */
+        RecordDetail: {
+            /**
+             * Alias
+             * @default false
+             * @constant
+             */
+            alias: false;
+            /** Id */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Record Type */
+            record_type: components["schemas"]["RecordType"] | "SOA";
+            /**
+             * Routing Policy
+             * @default simple
+             * @constant
+             */
+            routing_policy: "simple";
+            /** Ttl */
+            ttl: number;
+            /** Values */
+            values: string[];
+            /** Zone Id */
+            zone_id: string;
+        };
+        /** RecordList */
+        RecordList: {
+            /** Items */
+            items: components["schemas"]["RecordDetail"][];
+            /** Total */
+            total: number;
+        };
+        /** @enum {string} */
+        RecordType: "A" | "AAAA" | "CAA" | "CNAME" | "MX" | "NS" | "PTR" | "SRV" | "TXT" | "SPF" | "NAPTR" | "HTTPS" | "SVCB";
+        /** RecordUpdate */
+        RecordUpdate: {
+            /** Name */
+            name?: string;
+            record_type?: components["schemas"]["RecordType"];
+            /** @default 300 */
+            ttl: components["schemas"]["Ttl"];
+            values?: components["schemas"]["RecordValues"];
+        };
+        RecordValues: string[];
         /** ResetRequest */
         ResetRequest: Record<string, never>;
         /** ResetResult */
@@ -248,6 +345,9 @@ export interface components {
             /** Resources Reset */
             resources_reset: number;
         };
+        TagKey: string;
+        TagValue: string;
+        Ttl: number;
         Username: string;
         /** ValidationError */
         ValidationError: {
@@ -286,6 +386,12 @@ export interface components {
             description: string;
             /** Name */
             name: string;
+            /** Tags */
+            tags?: {
+                [key: string]: components["schemas"]["TagValue"];
+            };
+            /** @default standard */
+            tier: components["schemas"]["ZoneTier"];
             /** Vpc Ids */
             vpc_ids?: components["schemas"]["VpcId"][];
             zone_type: components["schemas"]["ZoneType"];
@@ -300,6 +406,11 @@ export interface components {
             name: string;
             /** Record Count */
             record_count: number;
+            /** Tags */
+            tags: {
+                [key: string]: string;
+            };
+            tier: components["schemas"]["ZoneTier"];
             /** Vpc Ids */
             vpc_ids: string[];
             zone_type: components["schemas"]["ZoneType"];
@@ -312,6 +423,8 @@ export interface components {
             total: number;
         };
         /** @enum {string} */
+        ZoneTier: "standard" | "advanced";
+        /** @enum {string} */
         ZoneType: "public" | "private";
         /** ZoneUpdate */
         ZoneUpdate: {
@@ -320,6 +433,12 @@ export interface components {
              * @default
              */
             description: string;
+            /** Tags */
+            tags?: {
+                [key: string]: components["schemas"]["TagValue"];
+            };
+            /** @default standard */
+            tier: components["schemas"]["ZoneTier"];
             /** Vpc Ids */
             vpc_ids?: components["schemas"]["VpcId"][];
         };
@@ -794,6 +913,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Hosted zone contains user records */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Request too large */
             413: {
                 headers: {
@@ -858,6 +986,350 @@ export interface operations {
             };
             /** @description Hosted zone not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_records_api_hosted_zones__zone_id__records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordList"];
+                };
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Hosted zone or record set not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_record_api_hosted_zones__zone_id__records_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDetail"];
+                };
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Hosted zone or record set not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Protected default or conflicting record set */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request body */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Demo limit reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_record_api_hosted_zones__zone_id__records__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDetail"];
+                };
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Hosted zone or record set not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_record_api_hosted_zones__zone_id__records__record_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Hosted zone or record set not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Protected default or conflicting record set */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Request too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_record_api_hosted_zones__zone_id__records__record_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zone_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordDetail"];
+                };
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Origin forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Hosted zone or record set not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Protected default or conflicting record set */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

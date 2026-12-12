@@ -1,8 +1,10 @@
 "use client";
+import { NavButton } from "@/components/nav-button";
 
 import Alert from "@cloudscape-design/components/alert";
 import Button from "@cloudscape-design/components/button";
-import RadioGroup from "@cloudscape-design/components/radio-group";
+import Tiles from "@cloudscape-design/components/tiles";
+import KeyValuePairs from "@cloudscape-design/components/key-value-pairs";
 import Container from "@cloudscape-design/components/container";
 import FormField from "@cloudscape-design/components/form-field";
 import Header from "@cloudscape-design/components/header";
@@ -14,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { requestErrorMessage } from "@/features/auth/identity";
 import { api } from "@/lib/api/client";
+import { TagFields, type TagDraft } from "./tag-fields";
 import { VpcFields, type VpcRow } from "./vpc-fields";
 import { useZoneUi } from "./zone-ui";
 import {
@@ -25,6 +28,7 @@ import {
   zoneType,
   type Zone,
   type ZoneType,
+  type ZoneTier,
 } from "./zones";
 
 const validLabel = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
@@ -33,6 +37,10 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
   const [name, setName] = useState(zone ? zoneName(zone.name) : "");
   const [description, setDescription] = useState(zone?.description ?? "");
   const [type, setType] = useState<ZoneType>(zone?.zone_type ?? "public");
+  const [tier, setTier] = useState<ZoneTier>(zone?.tier ?? "standard");
+  const [tags, setTags] = useState<TagDraft[]>(() =>
+    Object.entries(zone?.tags ?? {}).map(([key, value]) => ({ key, value })),
+  );
   const [rows, setRows] = useState<VpcRow[]>(
     () =>
       zone?.vpc_ids.map((id, key) => ({ key, id, region: "" })) ?? [
@@ -42,13 +50,16 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
   const [submitted, setSubmitted] = useState(false);
   const client = useQueryClient();
   const router = useRouter();
-  const { setNotice } = useZoneUi();
+  const { addNotice } = useZoneUi();
   const cancelPath = zone ? zonePath(zone.id) : zonesPath;
 
   async function complete(saved: Zone) {
     client.setQueryData(zoneQuery(saved.id).queryKey, saved);
     await client.invalidateQueries({ queryKey: zonesQuery.queryKey });
-    setNotice(zone ? "Hosted zone updated." : "Hosted zone created.");
+    addNotice(
+      zone ? "Hosted zone updated." : "Hosted zone created.",
+      zoneName(saved.name),
+    );
     router.push(zonePath(saved.id));
   }
 
@@ -75,6 +86,17 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
     (!ids.length || ids.some((id) => !id) || new Set(ids).size !== ids.length)
       ? "Choose at least one VPC. Complete or remove any empty rows."
       : undefined;
+  const tagError = tags.some(
+    ({ key, value }) =>
+      !key ||
+      key.trim() !== key ||
+      [...key].length > 64 ||
+      [...value].length > 128,
+  )
+    ? "Use keys of 1–64 characters without leading or trailing spaces and values of up to 128 characters."
+    : new Set(tags.map(({ key }) => key)).size !== tags.length
+      ? "Tag keys must be unique."
+      : undefined;
   const title = zone ? "Edit hosted zone" : "Create hosted zone";
 
   return (
@@ -82,9 +104,20 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
       onSubmit={(event) => {
         event.preventDefault();
         setSubmitted(true);
-        if (pending || (!zone && nameError) || descriptionError || vpcError)
+        if (
+          pending ||
+          (!zone && nameError) ||
+          descriptionError ||
+          vpcError ||
+          tagError
+        )
           return;
-        const fields = { description, vpc_ids: type === "private" ? ids : [] };
+        const fields = {
+          description,
+          vpc_ids: type === "private" ? ids : [],
+          tier,
+          tags: Object.fromEntries(tags.map(({ key, value }) => [key, value])),
+        };
         if (zone)
           update.mutate({
             params: { path: { zone_id: zone.id } },
@@ -129,11 +162,20 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
                 onChange={({ detail }) => setDescription(detail.value)}
               />
             </FormField>
-            <FormField label="Type">
+            {zone && (
+              <KeyValuePairs
+                items={[
+                  { label: "Hosted zone ID", value: zone.id },
+                  { label: "Record count", value: zone.record_count },
+                ]}
+              />
+            )}
+            <FormField stretch label="Type">
               {zone ? (
                 <div>{zoneType(type)}</div>
               ) : (
-                <RadioGroup
+                <Tiles
+                  columns={2}
                   value={type}
                   onChange={({ detail }) =>
                     setType(detail.value === "private" ? "private" : "public")
@@ -153,6 +195,23 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
                 />
               )}
             </FormField>
+            <FormField
+              stretch
+              label={<span id="tier">Tier</span>}
+              constraintText="Tier is stored as metadata."
+            >
+              <Tiles
+                columns={2}
+                value={tier}
+                onChange={({ detail }) =>
+                  setTier(detail.value === "advanced" ? "advanced" : "standard")
+                }
+                items={[
+                  { value: "standard", label: "Standard", disabled: pending },
+                  { value: "advanced", label: "Advanced", disabled: pending },
+                ]}
+              />
+            </FormField>
           </SpaceBetween>
         </Container>
         {type === "private" && (
@@ -163,21 +222,21 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
             error={submitted ? vpcError : undefined}
           />
         )}
+        <TagFields
+          tags={tags}
+          onChange={setTags}
+          disabled={pending}
+          error={submitted ? tagError : undefined}
+        />
         <SpaceBetween direction="horizontal" size="xs">
-          <Button formAction="none" href={cancelPath} disabled={pending}>
+          <NavButton formAction="none" href={cancelPath} disabled={pending}>
             Cancel
-          </Button>
+          </NavButton>
           <Button
             loading={pending}
             disabled={pending}
             formAction="submit"
-            style={{
-              root: {
-                background: { default: "#252a2d" },
-                color: { default: "#ffffff" },
-                borderColor: { default: "#252a2d" },
-              },
-            }}
+            variant="primary"
           >
             {zone ? "Save changes" : "Create hosted zone"}
           </Button>

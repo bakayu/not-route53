@@ -1,12 +1,11 @@
 "use client";
+import { NavButton } from "@/components/nav-button";
 
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import Alert from "@cloudscape-design/components/alert";
 import Box from "@cloudscape-design/components/box";
 import Button from "@cloudscape-design/components/button";
-import CollectionPreferences, {
-  type CollectionPreferencesProps,
-} from "@cloudscape-design/components/collection-preferences";
+import { useTablePreferences } from "@/components/table-preferences";
 import Header from "@cloudscape-design/components/header";
 import Pagination from "@cloudscape-design/components/pagination";
 import PropertyFilter from "@cloudscape-design/components/property-filter";
@@ -23,6 +22,7 @@ import {
   zonePath,
   zonesPath,
   zonesQuery,
+  zoneTier,
   zoneType,
   type Zone,
 } from "./zones";
@@ -30,94 +30,71 @@ import {
 const columns: TableProps.ColumnDefinition<Zone>[] = [
   {
     id: "name",
+    width: 305,
+    minWidth: 80,
     header: "Hosted zone name",
+
     sortingField: "name",
     cell: (zone) => <Link href={zonePath(zone.id)}>{zoneName(zone.name)}</Link>,
   },
   {
+    id: "tier",
+    width: 150,
+    minWidth: 80,
+    header: "Tier",
+    sortingField: "tier",
+    cell: (zone) => zoneTier(zone.tier),
+  },
+  {
     id: "type",
+    width: 160,
+    minWidth: 80,
     header: "Type",
     sortingField: "zone_type",
     cell: (zone) => zoneType(zone.zone_type),
   },
   {
+    id: "creator",
+    width: 180,
+    minWidth: 80,
+    header: "Created by",
+    cell: () => "Route 53",
+  },
+  {
     id: "count",
+    width: 170,
+    minWidth: 80,
     header: "Record count",
     sortingField: "record_count",
     cell: (zone) => zone.record_count,
   },
   {
     id: "description",
+    width: 300,
+    minWidth: 80,
     header: "Description",
     sortingField: "description",
     cell: (zone) => zone.description || "—",
   },
   {
     id: "id",
+    width: 360,
+    minWidth: 80,
     header: "Hosted zone ID",
     sortingField: "id",
     cell: (zone) => zone.id,
   },
 ];
-const columnOptions = [
-  { id: "name", label: "Hosted zone name", alwaysVisible: true },
-  { id: "type", label: "Type" },
-  { id: "count", label: "Record count" },
-  { id: "description", label: "Description" },
-  { id: "id", label: "Hosted zone ID" },
-];
-const defaultPreferences: CollectionPreferencesProps.Preferences = {
-  pageSize: 10,
-  contentDisplay: columnOptions.map(({ id }) => ({ id, visible: true })),
-};
-
-function loadPreferences() {
-  try {
-    const saved: unknown = JSON.parse(
-      localStorage.getItem("hosted-zone-table") ?? "null",
-    );
-    if (
-      saved &&
-      typeof saved === "object" &&
-      "pageSize" in saved &&
-      (saved.pageSize === 5 || saved.pageSize === 10 || saved.pageSize === 20)
-    ) {
-      const stored: unknown[] =
-        "contentDisplay" in saved && Array.isArray(saved.contentDisplay)
-          ? saved.contentDisplay
-          : [];
-      const order = new Map<string, boolean>();
-      for (const entry of stored) {
-        if (
-          entry &&
-          typeof entry === "object" &&
-          "id" in entry &&
-          typeof entry.id === "string" &&
-          columnOptions.some(({ id }) => id === entry.id) &&
-          "visible" in entry &&
-          typeof entry.visible === "boolean"
-        ) {
-          order.set(entry.id, entry.id === "name" || entry.visible);
-        }
-      }
-      for (const { id } of columnOptions) {
-        if (!order.has(id)) order.set(id, true);
-      }
-      return {
-        pageSize: saved.pageSize,
-        contentDisplay: Array.from(order, ([id, visible]) => ({ id, visible })),
-      };
-    }
-  } catch {
-    return defaultPreferences;
-  }
-  return defaultPreferences;
-}
-
 export function ZoneList() {
   const query = useQuery(zonesQuery);
-  const { selectedIds, setSelectedIds, panelOpen, setPanelOpen } = useZoneUi();
-  const [preferences, setPreferences] = useState(loadPreferences);
+  const { selectedIds, setSelectedIds, setPanelOpen } = useZoneUi();
+  const { pageSize, ...tablePreferences } = useTablePreferences(
+    "hosted-zone-table",
+    columns,
+    [5, 10, 20, 50],
+    "zones",
+    () => setSelectedIds([]),
+  );
   const [deleteId, setDeleteId] = useState<string>();
   const zones = query.data?.items ?? [];
   const collection = useCollection(zones, {
@@ -152,7 +129,7 @@ export function ZoneList() {
       noMatch: <Box textAlign="center">No matching hosted zones</Box>,
     },
     sorting: { defaultState: { sortingColumn: { sortingField: "name" } } },
-    pagination: { pageSize: preferences.pageSize },
+    pagination: { pageSize },
   });
 
   useEffect(
@@ -165,6 +142,9 @@ export function ZoneList() {
   const selected = collection.items.filter(({ id }) =>
     selectedIds.includes(id),
   );
+  useEffect(() => {
+    if (selected.length !== selectedIds.length) setSelectedIds([]);
+  }, [selected.length, selectedIds.length, setSelectedIds]);
   const active = selected.length === 1 ? selected[0] : undefined;
   const deleteZone = zones.find(({ id }) => id === deleteId);
 
@@ -177,7 +157,8 @@ export function ZoneList() {
         {...collection.collectionProps}
         items={collection.items}
         columnDefinitions={columns}
-        columnDisplay={preferences.contentDisplay}
+        {...tablePreferences}
+        resizableColumns
         variant="borderless"
         trackBy="id"
         selectionType="multi"
@@ -215,39 +196,34 @@ export function ZoneList() {
                   loading={query.isFetching}
                   onClick={() => void query.refetch()}
                 />
-                <Button
-                  ariaExpanded={panelOpen}
-                  onClick={() => setPanelOpen(!panelOpen)}
+                <NavButton
+                  disabled={!active}
+                  href={active && zonePath(active.id)}
                 >
-                  Details panel
-                </Button>
-                <Button disabled={!active} href={active && zonePath(active.id)}>
                   View details
-                </Button>
-                <Button
+                </NavButton>
+                <NavButton
                   disabled={!active}
                   href={active && `${zonePath(active.id)}/edit`}
                 >
                   Edit
-                </Button>
+                </NavButton>
+                <NavButton
+                  disabled={!active}
+                  disabledReason="Select one hosted zone to manage its tier."
+                  href={active && `${zonePath(active.id)}/edit#tier`}
+                >
+                  Manage tier
+                </NavButton>
                 <Button
                   disabled={!active}
                   onClick={() => setDeleteId(active?.id)}
                 >
                   Delete
                 </Button>
-                <Button
-                  href={`${zonesPath}/create`}
-                  style={{
-                    root: {
-                      background: { default: "#252a2d" },
-                      color: { default: "#ffffff" },
-                      borderColor: { default: "#252a2d" },
-                    },
-                  }}
-                >
+                <NavButton href={`${zonesPath}/create`} variant="primary">
                   Create hosted zone
-                </Button>
+                </NavButton>
               </SpaceBetween>
             }
           >
@@ -281,30 +257,6 @@ export function ZoneList() {
             onChange={(event) => {
               setSelectedIds([]);
               collection.paginationProps.onChange(event);
-            }}
-          />
-        }
-        preferences={
-          <CollectionPreferences
-            title="Table preferences"
-            confirmLabel="Confirm"
-            cancelLabel="Cancel"
-            preferences={preferences}
-            pageSizePreference={{
-              title: "Page size",
-              options: [5, 10, 20].map((value) => ({
-                value,
-                label: `${value} zones`,
-              })),
-            }}
-            contentDisplayPreference={{
-              title: "Columns",
-              options: columnOptions,
-            }}
-            onConfirm={({ detail }) => {
-              setSelectedIds([]);
-              setPreferences(detail);
-              localStorage.setItem("hosted-zone-table", JSON.stringify(detail));
             }}
           />
         }

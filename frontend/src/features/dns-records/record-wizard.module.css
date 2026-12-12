@@ -1,0 +1,16 @@
+.label {
+  color: #202631;
+}
+.description {
+  color: #565c65;
+}
+.diagram {
+  display: grid;
+  place-items: center;
+  min-height: 87px;
+  padding-top: 8px;
+}
+.diagram img {
+  max-width: 100%;
+  object-fit: scale-down;
+}

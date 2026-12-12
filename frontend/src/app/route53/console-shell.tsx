@@ -1,25 +1,35 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import HelpPanel from "@cloudscape-design/components/help-panel";
+import { ConsoleHeader, type AccountActions } from "./console-header";
+import { recordsQuery } from "@/features/dns-records/records";
 import BreadcrumbGroup from "@cloudscape-design/components/breadcrumb-group";
 import SideNavigation, {
   type SideNavigationProps,
 } from "@cloudscape-design/components/side-navigation";
-import TopNavigation from "@cloudscape-design/components/top-navigation";
+
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import SpaceBetween from "@cloudscape-design/components/space-between";
+import type { FlashbarProps } from "@cloudscape-design/components/flashbar";
+import { RecordPanel } from "@/features/dns-records/record-panel";
 import { ZoneSplitPanel } from "@/features/hosted-zones/zone-split-panel";
 import { useZoneUi } from "@/features/hosted-zones/zone-ui";
-import { zonesPath } from "@/features/hosted-zones/zones";
+import {
+  zoneName,
+  zoneQuery,
+  zonePath,
+  zonesPath,
+} from "@/features/hosted-zones/zones";
 import { ConsoleFlashbar } from "./console-flashbar";
 import styles from "./console-shell.module.css";
 import { consoleHome, sections } from "./sections";
 
 // AppLayout prerenders a desktop layout but selects a different tree on mobile.
 const AppLayout = dynamic(
-  () => import("@cloudscape-design/components/app-layout"),
+  () => import("@cloudscape-design/components/app-layout-toolbar"),
   {
     ssr: false,
     loading: () => (
@@ -35,131 +45,229 @@ const navigation: SideNavigationProps.Item[] = [
   { type: "link", text: "Hosted zones", href: zonesPath },
 ];
 for (const group of new Set(sections.map((section) => section.group))) {
-  navigation.push({
-    type: "section",
-    text: group,
-    items: sections
-      .filter((section) => section.group === group)
-      .map((section) => ({
-        type: "link",
-        text: section.label,
-        href: `${consoleHome.href}/${section.slug}`,
-      })),
-  });
+  const items: SideNavigationProps.Item[] = sections
+    .filter((section) => section.group === group)
+    .map((section) => ({
+      type: "link",
+      text: section.label,
+      href: `${consoleHome.href}/${section.slug}`,
+    }));
+  if (group) navigation.push({ type: "section", text: group, items });
+  else navigation.push(...items);
+}
+
+navigation.push(
+  { type: "divider" },
+  {
+    type: "link",
+    text: "DNS Firewall",
+    external: true,
+    href: "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
+  },
+  {
+    type: "link",
+    text: "Application Recovery Controller",
+    external: true,
+    href: "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html",
+  },
+);
+
+function readPanelPreference(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function savePanelPreference(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Browser storage is optional. */
+  }
+}
+function panelSize(position: string, fallback: number) {
+  const size = Number(readPanelPreference("panel-" + position));
+  return Number.isFinite(size) && size > 0 ? size : fallback;
 }
 
 export function ConsoleShell({
   children,
-  displayName,
-  accountBusy,
-  onSignOut,
-  onReset,
-  onDeleteAccount,
   notifications,
-}: {
+  ...account
+}: AccountActions & {
   children: ReactNode;
-  displayName: string;
-  accountBusy: boolean;
-  onSignOut: () => void;
-  onReset: () => void;
-  onDeleteAccount: () => void;
-  notifications?: ReactNode;
+  notifications?: FlashbarProps["items"];
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const zonePage =
     pathname === zonesPath || pathname.startsWith(`${zonesPath}/`);
   const zoneList = pathname === zonesPath;
-  const { panelOpen, setPanelOpen, notice, setNotice } = useZoneUi();
+  const recordZoneId = pathname.startsWith(`${zonesPath}/`)
+    ? pathname.slice(zonesPath.length + 1).split("/")
+    : [];
+  const recordZone =
+    recordZoneId.length === 1 && recordZoneId[0] !== "create"
+      ? recordZoneId[0]
+      : undefined;
+  const {
+    panelOpen,
+    setPanelOpen,
+    notices,
+    dismissNotice,
+    helpOpen,
+    setHelpOpen,
+    recordIds,
+    setRecordIds,
+    setEditingRecord,
+  } = useZoneUi();
+  const zoneId =
+    recordZoneId[0] && recordZoneId[0] !== "create"
+      ? recordZoneId[0]
+      : undefined;
+  const zone = useQuery({
+    ...zoneQuery(zoneId ?? ""),
+    enabled: false,
+    retry: false,
+  });
+  const records = useQuery({
+    ...recordsQuery(recordZone ?? ""),
+    enabled: false,
+  });
+  const selected =
+    recordZone && recordIds.length === 1
+      ? records.data?.items.find((item) => item.id === recordIds[0])
+      : undefined;
   const [position, setPosition] = useState<"side" | "bottom">(() =>
-    typeof window !== "undefined" &&
-    localStorage.getItem("hosted-zone-panel") === "bottom"
-      ? "bottom"
-      : "side",
+    readPanelPreference("hosted-zone-panel") === "bottom" ? "bottom" : "side",
   );
+  const [sizes, setSizes] = useState(() => ({
+    side: panelSize("side", 380),
+    bottom: panelSize("bottom", 320),
+  }));
+  function changePosition(next: "side" | "bottom") {
+    setPosition(next);
+    savePanelPreference("hosted-zone-panel", next);
+  }
+  const messages: FlashbarProps.MessageDefinition[] = notices.map(
+    ({ id, content }) => ({
+      id,
+      content,
+      type: "success",
+      ariaRole: "status",
+      dismissible: true,
+      dismissLabel: "Dismiss notification",
+      onDismiss: () => dismissNotice(id),
+    }),
+  );
+  if (notifications) messages.push(...notifications);
   const section = sections.find(
     ({ slug }) => pathname === `${consoleHome.href}/${slug}`,
   );
-  const breadcrumbs = [
-    { text: "Route 53", href: consoleHome.href },
-    ...(zonePage
-      ? [
-          { text: "Hosted zones", href: zonesPath },
-          ...(zoneList
-            ? []
-            : [
-                {
-                  text: pathname.endsWith("/create")
-                    ? "Create hosted zone"
-                    : pathname.endsWith("/edit")
-                      ? "Edit hosted zone"
-                      : "Details",
-                  href: pathname,
-                },
-              ]),
-        ]
-      : [{ text: section?.label ?? consoleHome.label, href: pathname }]),
-  ];
+  const breadcrumbs = [{ text: "Route 53", href: consoleHome.href }];
+  if (zonePage) {
+    breadcrumbs.push({ text: "Hosted zones", href: zonesPath });
+    if (zoneId)
+      breadcrumbs.push({
+        text: zone.data ? zoneName(zone.data.name) : "Hosted zone",
+        href: zonePath(zoneId),
+      });
+    if (pathname.endsWith("/create"))
+      breadcrumbs.push({
+        text: zoneId ? "Create record" : "Create hosted zone",
+        href: pathname,
+      });
+    if (pathname.endsWith("/edit"))
+      breadcrumbs.push({ text: "Edit hosted zone", href: pathname });
+    if (selected)
+      breadcrumbs.push({
+        text: zoneName(selected.name) + " (" + selected.record_type + ")",
+        href: pathname,
+      });
+  } else
+    breadcrumbs.push({
+      text: section?.label ?? consoleHome.label,
+      href: pathname,
+    });
+  const columns = position === "bottom" ? 3 : 2;
 
   return (
-    <>
-      <header id="console-header" className={styles.header}>
-        <TopNavigation
-          identity={{
-            title: "Route 53",
-            href: consoleHome.href,
-            onFollow: (event) => {
-              event.preventDefault();
-              router.push(consoleHome.href);
-            },
-          }}
-          utilities={[
-            {
-              type: "menu-dropdown",
-              text: "Global",
-              ariaLabel: "Region: Global",
-              description: "Region",
-              items: [
-                { id: "global", text: "Global (current)", disabled: true },
-                { id: "us-east-1", text: "N. Virginia", disabled: true },
-                { id: "eu-west-1", text: "Ireland", disabled: true },
-                { id: "ap-south-1", text: "Mumbai", disabled: true },
-              ],
-            },
-            {
-              type: "menu-dropdown",
-              text: displayName,
-              ariaLabel: "Account",
-              items: [
-                { id: "reset", text: "Reset workspace", disabled: accountBusy },
-                { id: "sign-out", text: "Sign out", disabled: accountBusy },
-                {
-                  id: "delete-account",
-                  text: "Delete account",
-                  disabled: accountBusy,
-                },
-              ],
-              onItemClick: ({ detail }) => {
-                if (detail.id === "reset") onReset();
-                if (detail.id === "sign-out") onSignOut();
-                if (detail.id === "delete-account") onDeleteAccount();
-              },
-            },
-          ]}
-          i18nStrings={{
-            overflowMenuTriggerText: "More",
-            overflowMenuTitleText: "Console controls",
-            overflowMenuBackIconAriaLabel: "Back",
-            overflowMenuDismissIconAriaLabel: "Close",
-          }}
-        />
-      </header>
+    <div className={styles.console}>
+      <ConsoleHeader
+        {...account}
+        position={position}
+        changePosition={changePosition}
+      />
       <AppLayout
         headerSelector="#console-header"
         footerSelector="#console-footer"
-        maxContentWidth={1200}
-        toolsHide
+        contentType={zoneList || recordZone ? "table" : "default"}
+        maxContentWidth={
+          zoneList || recordZone || pathname === consoleHome.href ? 2400 : 1400
+        }
+        toolsOpen={helpOpen}
+        onToolsChange={({ detail }) => setHelpOpen(detail.open)}
+        tools={
+          <HelpPanel
+            header={
+              <h2>
+                {zoneId
+                  ? "DNS records"
+                  : zoneList
+                    ? "Hosted zones"
+                    : (section?.label ?? "Route 53 Dashboard")}
+              </h2>
+            }
+          >
+            {zoneId ? (
+              <>
+                <p>
+                  Each record set has one name, type and TTL. Enter multiple
+                  values on separate lines.
+                </p>
+                <h3>Record names</h3>
+                <p>
+                  Leave the name blank for the zone apex. End a fully qualified
+                  name with a dot.
+                </p>
+                <h3>Default records</h3>
+                <p>
+                  You can edit the values and TTL of default NS and SOA records.
+                  Their names and types are fixed, and they cannot be deleted.
+                </p>
+              </>
+            ) : zoneList ? (
+              <>
+                <p>
+                  Select a hosted zone to see its settings and name servers.
+                  Open its name to manage records.
+                </p>
+                <p>
+                  Remove all user-created records before deleting a hosted zone.
+                </p>
+              </>
+            ) : section ? (
+              <p>This service is unavailable in this workspace.</p>
+            ) : (
+              <>
+                <p>
+                  Open the hosted zone count to manage your domains and DNS
+                  records.
+                </p>
+                <h3>Notifications</h3>
+                <p>
+                  Recent changes appear here until you dismiss them, reset your
+                  workspace or reload the console.
+                </p>
+              </>
+            )}
+          </HelpPanel>
+        }
         ariaLabels={{
+          tools: "Help panel",
+          toolsToggle: "Toggle help",
+          toolsClose: "Close help",
           navigation: "Service navigation",
           navigationToggle: "Open service navigation",
           navigationClose: "Close service navigation",
@@ -170,54 +278,53 @@ export function ConsoleShell({
             items={breadcrumbs}
             onFollow={(event) => {
               event.preventDefault();
+              if (selected && event.detail.href === pathname) {
+                setRecordIds([]);
+                setEditingRecord(false);
+                return;
+              }
               router.push(event.detail.href);
             }}
           />
         }
         navigation={
           <SideNavigation
+            header={{ text: "Route 53", href: consoleHome.href }}
             items={navigation}
             activeHref={zonePage ? zonesPath : pathname}
             onFollow={(event) => {
+              if (event.detail.external) return;
               event.preventDefault();
               router.push(event.detail.href);
             }}
           />
         }
-        splitPanel={zoneList ? <ZoneSplitPanel /> : undefined}
-        splitPanelOpen={zoneList && panelOpen}
+        splitPanel={
+          zoneList ? (
+            <ZoneSplitPanel columns={columns} />
+          ) : recordZone ? (
+            <RecordPanel columns={columns} zoneId={recordZone} />
+          ) : undefined
+        }
+        splitPanelOpen={(zoneList || Boolean(recordZone)) && panelOpen}
         onSplitPanelToggle={({ detail }) => setPanelOpen(detail.open)}
+        splitPanelSize={sizes[position]}
+        onSplitPanelResize={({ detail }) => {
+          setSizes((previous) => ({ ...previous, [position]: detail.size }));
+          savePanelPreference("panel-" + position, String(detail.size));
+        }}
         splitPanelPreferences={{ position }}
         onSplitPanelPreferencesChange={({ detail }) => {
-          setPosition(detail.position);
-          localStorage.setItem("hosted-zone-panel", detail.position);
+          changePosition(detail.position);
         }}
         notifications={
-          notice ? (
-            <SpaceBetween size="xs">
-              {notifications}
-              <ConsoleFlashbar
-                items={[
-                  {
-                    id: "zone-change",
-                    type: "success",
-                    content: notice,
-                    dismissible: true,
-                    dismissLabel: "Dismiss hosted zone notification",
-                    onDismiss: () => setNotice(""),
-                  },
-                ]}
-              />
-            </SpaceBetween>
-          ) : (
-            notifications
-          )
+          messages.length ? <ConsoleFlashbar items={messages} /> : undefined
         }
         content={children}
       />
       <footer id="console-footer" className={styles.footer}>
         <Link href={`${consoleHome.href}#service-status`}>Service status</Link>
       </footer>
-    </>
+    </div>
   );
 }

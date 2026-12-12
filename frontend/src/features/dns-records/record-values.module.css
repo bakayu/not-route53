@@ -1,0 +1,5 @@
+.value {
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}

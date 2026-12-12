@@ -15,3 +15,7 @@ export const zonePath = (id: string) =>
 export const zoneName = (name: string) => name.replace(/\.$/, "");
 export const zoneType = (type: ZoneType) =>
   type === "private" ? "Private" : "Public";
+
+export type ZoneTier = components["schemas"]["ZoneTier"];
+export const zoneTier = (tier: ZoneTier) =>
+  tier === "advanced" ? "Advanced" : "Standard";
