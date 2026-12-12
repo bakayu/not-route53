@@ -8,7 +8,12 @@ import TopNavigation from "@cloudscape-design/components/top-navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import { ZoneSplitPanel } from "@/features/hosted-zones/zone-split-panel";
+import { useZoneUi } from "@/features/hosted-zones/zone-ui";
+import { zonesPath } from "@/features/hosted-zones/zones";
+import { ConsoleFlashbar } from "./console-flashbar";
 import styles from "./console-shell.module.css";
 import { consoleHome, sections } from "./sections";
 
@@ -27,6 +32,7 @@ const AppLayout = dynamic(
 
 const navigation: SideNavigationProps.Item[] = [
   { type: "link", text: consoleHome.label, href: consoleHome.href },
+  { type: "link", text: "Hosted zones", href: zonesPath },
 ];
 for (const group of new Set(sections.map((section) => section.group))) {
   navigation.push({
@@ -61,12 +67,38 @@ export function ConsoleShell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const zonePage =
+    pathname === zonesPath || pathname.startsWith(`${zonesPath}/`);
+  const zoneList = pathname === zonesPath;
+  const { panelOpen, setPanelOpen, notice, setNotice } = useZoneUi();
+  const [position, setPosition] = useState<"side" | "bottom">(() =>
+    typeof window !== "undefined" &&
+    localStorage.getItem("hosted-zone-panel") === "bottom"
+      ? "bottom"
+      : "side",
+  );
   const section = sections.find(
     ({ slug }) => pathname === `${consoleHome.href}/${slug}`,
   );
   const breadcrumbs = [
     { text: "Route 53", href: consoleHome.href },
-    { text: section?.label ?? consoleHome.label, href: pathname },
+    ...(zonePage
+      ? [
+          { text: "Hosted zones", href: zonesPath },
+          ...(zoneList
+            ? []
+            : [
+                {
+                  text: pathname.endsWith("/create")
+                    ? "Create hosted zone"
+                    : pathname.endsWith("/edit")
+                      ? "Edit hosted zone"
+                      : "Details",
+                  href: pathname,
+                },
+              ]),
+        ]
+      : [{ text: section?.label ?? consoleHome.label, href: pathname }]),
   ];
 
   return (
@@ -145,14 +177,42 @@ export function ConsoleShell({
         navigation={
           <SideNavigation
             items={navigation}
-            activeHref={pathname}
+            activeHref={zonePage ? zonesPath : pathname}
             onFollow={(event) => {
               event.preventDefault();
               router.push(event.detail.href);
             }}
           />
         }
-        notifications={notifications}
+        splitPanel={zoneList ? <ZoneSplitPanel /> : undefined}
+        splitPanelOpen={zoneList && panelOpen}
+        onSplitPanelToggle={({ detail }) => setPanelOpen(detail.open)}
+        splitPanelPreferences={{ position }}
+        onSplitPanelPreferencesChange={({ detail }) => {
+          setPosition(detail.position);
+          localStorage.setItem("hosted-zone-panel", detail.position);
+        }}
+        notifications={
+          notice ? (
+            <SpaceBetween size="xs">
+              {notifications}
+              <ConsoleFlashbar
+                items={[
+                  {
+                    id: "zone-change",
+                    type: "success",
+                    content: notice,
+                    dismissible: true,
+                    dismissLabel: "Dismiss hosted zone notification",
+                    onDismiss: () => setNotice(""),
+                  },
+                ]}
+              />
+            </SpaceBetween>
+          ) : (
+            notifications
+          )
+        }
         content={children}
       />
       <footer id="console-footer" className={styles.footer}>

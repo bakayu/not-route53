@@ -9,6 +9,7 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   identityKey,
@@ -16,6 +17,8 @@ import {
   sessionRequired,
 } from "@/features/auth/identity";
 import { api } from "@/lib/api/client";
+import { ZoneUiProvider } from "@/features/hosted-zones/zone-ui";
+import { zonesPath } from "@/features/hosted-zones/zones";
 import type { components } from "@/lib/api/generated";
 import { ConsoleFlashbar } from "./console-flashbar";
 import { ConsoleShell } from "./console-shell";
@@ -29,6 +32,8 @@ export function WorkspaceConsole({
   identity: components["schemas"]["Identity"];
 }) {
   const authClient = useQueryClient();
+  const pathname = usePathname();
+  const router = useRouter();
   const [confirmation, setConfirmation] = useState<"reset" | "delete" | null>(
     null,
   );
@@ -77,6 +82,7 @@ export function WorkspaceConsole({
       workspaceClient.clear();
       setRevision((previous) => previous + 1);
       setConfirmation(null);
+      if (pathname.startsWith(`${zonesPath}/`)) router.replace(zonesPath);
     },
     onError(error) {
       if (sessionRequired(error)) {
@@ -90,49 +96,49 @@ export function WorkspaceConsole({
 
   return (
     <QueryClientProvider client={workspaceClient}>
-      <ConsoleShell
-        displayName={identity.display_name}
-        accountBusy={busy || confirmation !== null}
-        onSignOut={() => {
-          reset.reset();
-          logout.mutate({});
-        }}
-        onReset={() => {
-          logout.reset();
-          reset.reset();
-          setConfirmation("reset");
-        }}
-        onDeleteAccount={() => {
-          deletion.reset();
-          setConfirmation("delete");
-        }}
-        notifications={
-          actionError || reset.data ? (
-            <ConsoleFlashbar
-              items={[
-                {
-                  id: "workspace-action",
-                  type: actionError ? "error" : "info",
-                  ariaRole: actionError ? "alert" : "status",
-                  content: actionError
-                    ? requestErrorMessage(actionError)
-                    : "No workspace resources to reset.",
-                  dismissible: true,
-                  dismissLabel: "Dismiss workspace notification",
-                  onDismiss: () => {
-                    logout.reset();
-                    reset.reset();
+      <ZoneUiProvider key={revision}>
+        <ConsoleShell
+          displayName={identity.display_name}
+          accountBusy={busy || confirmation !== null}
+          onSignOut={() => {
+            reset.reset();
+            logout.mutate({});
+          }}
+          onReset={() => {
+            logout.reset();
+            reset.reset();
+            setConfirmation("reset");
+          }}
+          onDeleteAccount={() => {
+            deletion.reset();
+            setConfirmation("delete");
+          }}
+          notifications={
+            actionError || reset.data ? (
+              <ConsoleFlashbar
+                items={[
+                  {
+                    id: "workspace-action",
+                    type: actionError ? "error" : "info",
+                    ariaRole: actionError ? "alert" : "status",
+                    content: actionError
+                      ? requestErrorMessage(actionError)
+                      : "Hosted zones restored.",
+                    dismissible: true,
+                    dismissLabel: "Dismiss workspace notification",
+                    onDismiss: () => {
+                      logout.reset();
+                      reset.reset();
+                    },
                   },
-                },
-              ]}
-            />
-          ) : undefined
-        }
-      >
-        <div key={revision} inert={busy || confirmation !== null}>
-          {children}
-        </div>
-      </ConsoleShell>
+                ]}
+              />
+            ) : undefined
+          }
+        >
+          <div inert={busy || confirmation !== null}>{children}</div>
+        </ConsoleShell>
+      </ZoneUiProvider>
       <Modal
         visible={confirmation === "reset"}
         header="Reset workspace?"

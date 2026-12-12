@@ -14,6 +14,7 @@
     "generate:api": "openapi-typescript ../contracts/openapi.json -o src/lib/api/generated.d.ts"
   },
   "dependencies": {
+    "@cloudscape-design/collection-hooks": "^1.0.113",
     "@cloudscape-design/components": "^3.0.1439",
     "@cloudscape-design/global-styles": "^1.0.73",
     "@tanstack/react-query": "^5.108.7",
