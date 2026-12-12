@@ -1,9 +1,9 @@
 from alembic import context
-from sqlmodel import SQLModel
 
 from app.database import create_database_engine
+from app.models.workspace import Workspace
 
-target_metadata = SQLModel.metadata
+target_metadata = Workspace.metadata
 engine = create_database_engine()
 
 try:
@@ -17,7 +17,8 @@ try:
         with context.begin_transaction():
             context.run_migrations()
     else:
-        with engine.connect() as connection:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
             context.configure(
                 connection=connection,
                 target_metadata=target_metadata,

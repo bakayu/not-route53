@@ -81,7 +81,7 @@ def test_validation_and_unexpected_errors(tmp_path: Path) -> None:
     assert "private failure" not in failed.text
 
 
-def test_sqlite_configuration_and_empty_migration(
+def test_sqlite_configuration_and_first_migration(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ROUTE53_DB_PATH", str(tmp_path / "test.sqlite3"))
@@ -93,6 +93,11 @@ def test_sqlite_configuration_and_empty_migration(
                 assert connection.scalar(text("PRAGMA foreign_keys")) == 1
                 assert connection.scalar(text("PRAGMA journal_mode")) == "wal"
                 assert connection.scalar(text("PRAGMA busy_timeout")) == BUSY_TIMEOUT_MS
-            assert set(inspect(first).get_table_names()) <= {"alembic_version"}
+            assert set(inspect(first).get_table_names()) == {
+                "alembic_version",
+                "sessions",
+                "users",
+                "workspaces",
+            }
     finally:
         engine.dispose()

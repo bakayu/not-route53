@@ -11,8 +11,11 @@ from sqlalchemy import column, table
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
+from app.core_auth import ApiRequestLimits
 from app.database import create_database_engine, get_session
 from app.errors import ErrorResponse, error_response, register_error_handlers
+from app.routers.auth import register_auth_errors
+from app.routers.auth import router as auth_router
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +42,9 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         redoc_url=None,
     )
     register_error_handlers(application)
+    register_auth_errors(application)
+    application.add_middleware(ApiRequestLimits)
+    application.include_router(auth_router)
 
     @application.get(
         "/health",

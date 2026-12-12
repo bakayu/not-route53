@@ -1,5 +1,5 @@
-import { ConsoleShell } from "./console-shell";
+import { ConsoleAccess } from "./console-access";
 
 export default function ConsoleLayout({ children }: LayoutProps<"/route53">) {
-  return <ConsoleShell>{children}</ConsoleShell>;
+  return <ConsoleAccess>{children}</ConsoleAccess>;
 }

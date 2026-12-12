@@ -42,7 +42,23 @@ for (const group of new Set(sections.map((section) => section.group))) {
   });
 }
 
-export function ConsoleShell({ children }: { children: ReactNode }) {
+export function ConsoleShell({
+  children,
+  displayName,
+  accountBusy,
+  onSignOut,
+  onReset,
+  onDeleteAccount,
+  notifications,
+}: {
+  children: ReactNode;
+  displayName: string;
+  accountBusy: boolean;
+  onSignOut: () => void;
+  onReset: () => void;
+  onDeleteAccount: () => void;
+  notifications?: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const section = sections.find(
@@ -80,11 +96,22 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             },
             {
               type: "menu-dropdown",
-              text: "Demo account",
+              text: displayName,
+              ariaLabel: "Account",
               items: [
-                { id: "reset", text: "Reset workspace", disabled: true },
-                { id: "sign-out", text: "Sign out", disabled: true },
+                { id: "reset", text: "Reset workspace", disabled: accountBusy },
+                { id: "sign-out", text: "Sign out", disabled: accountBusy },
+                {
+                  id: "delete-account",
+                  text: "Delete account",
+                  disabled: accountBusy,
+                },
               ],
+              onItemClick: ({ detail }) => {
+                if (detail.id === "reset") onReset();
+                if (detail.id === "sign-out") onSignOut();
+                if (detail.id === "delete-account") onDeleteAccount();
+              },
             },
           ]}
           i18nStrings={{
@@ -125,6 +152,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             }}
           />
         }
+        notifications={notifications}
         content={children}
       />
       <footer id="console-footer" className={styles.footer}>

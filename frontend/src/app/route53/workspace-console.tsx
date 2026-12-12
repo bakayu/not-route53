@@ -1,0 +1,183 @@
+"use client";
+
+import Button from "@cloudscape-design/components/button";
+import Modal from "@cloudscape-design/components/modal";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  identityKey,
+  requestErrorMessage,
+  sessionRequired,
+} from "@/features/auth/identity";
+import { api } from "@/lib/api/client";
+import type { components } from "@/lib/api/generated";
+import { ConsoleFlashbar } from "./console-flashbar";
+import { ConsoleShell } from "./console-shell";
+import { DeleteAccountDialog } from "./delete-account-dialog";
+
+export function WorkspaceConsole({
+  children,
+  identity,
+}: {
+  children: ReactNode;
+  identity: components["schemas"]["Identity"];
+}) {
+  const authClient = useQueryClient();
+  const [confirmation, setConfirmation] = useState<"reset" | "delete" | null>(
+    null,
+  );
+  const [revision, setRevision] = useState(0);
+  const [workspaceClient] = useState(
+    () =>
+      new QueryClient({
+        queryCache: new QueryCache({
+          onError(error) {
+            if (sessionRequired(error)) {
+              void authClient.invalidateQueries({ queryKey: identityKey });
+            }
+          },
+        }),
+        defaultOptions: { mutations: { retry: false } },
+      }),
+  );
+
+  useEffect(() => () => workspaceClient.clear(), [workspaceClient]);
+
+  async function clearSession() {
+    await authClient.cancelQueries({ queryKey: identityKey });
+    workspaceClient.clear();
+    authClient.setQueryData(identityKey, null);
+  }
+
+  const logout = api.useMutation("post", "/api/auth/logout", {
+    onMutate: () => workspaceClient.cancelQueries(),
+    onSuccess: clearSession,
+  });
+
+  const deletion = api.useMutation("delete", "/api/auth/account", {
+    gcTime: 0,
+    onMutate: () => workspaceClient.cancelQueries(),
+    onSuccess: clearSession,
+    onError(error) {
+      if (sessionRequired(error)) {
+        void authClient.invalidateQueries({ queryKey: identityKey });
+      }
+    },
+  });
+
+  const reset = api.useMutation("post", "/api/workspace/reset", {
+    onMutate: () => workspaceClient.cancelQueries(),
+    onSuccess() {
+      workspaceClient.clear();
+      setRevision((previous) => previous + 1);
+      setConfirmation(null);
+    },
+    onError(error) {
+      if (sessionRequired(error)) {
+        void authClient.invalidateQueries({ queryKey: identityKey });
+      }
+    },
+  });
+
+  const busy = logout.isPending || reset.isPending || deletion.isPending;
+  const actionError = logout.error ?? reset.error;
+
+  return (
+    <QueryClientProvider client={workspaceClient}>
+      <ConsoleShell
+        displayName={identity.display_name}
+        accountBusy={busy || confirmation !== null}
+        onSignOut={() => {
+          reset.reset();
+          logout.mutate({});
+        }}
+        onReset={() => {
+          logout.reset();
+          reset.reset();
+          setConfirmation("reset");
+        }}
+        onDeleteAccount={() => {
+          deletion.reset();
+          setConfirmation("delete");
+        }}
+        notifications={
+          actionError || reset.data ? (
+            <ConsoleFlashbar
+              items={[
+                {
+                  id: "workspace-action",
+                  type: actionError ? "error" : "info",
+                  ariaRole: actionError ? "alert" : "status",
+                  content: actionError
+                    ? requestErrorMessage(actionError)
+                    : "No workspace resources to reset.",
+                  dismissible: true,
+                  dismissLabel: "Dismiss workspace notification",
+                  onDismiss: () => {
+                    logout.reset();
+                    reset.reset();
+                  },
+                },
+              ]}
+            />
+          ) : undefined
+        }
+      >
+        <div key={revision} inert={busy || confirmation !== null}>
+          {children}
+        </div>
+      </ConsoleShell>
+      <Modal
+        visible={confirmation === "reset"}
+        header="Reset workspace?"
+        onDismiss={() => {
+          if (!reset.isPending) setConfirmation(null);
+        }}
+        closeAriaLabel="Close reset confirmation"
+        footer={
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button
+              disabled={reset.isPending}
+              onClick={() => setConfirmation(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              loading={reset.isPending}
+              onClick={() => reset.mutate({ body: {} })}
+            >
+              Reset workspace
+            </Button>
+          </SpaceBetween>
+        }
+      >
+        {reset.error
+          ? requestErrorMessage(reset.error)
+          : "Reset keeps you signed in."}
+      </Modal>
+      {confirmation === "delete" && (
+        <DeleteAccountDialog
+          pending={deletion.isPending}
+          error={
+            deletion.error ? requestErrorMessage(deletion.error) : undefined
+          }
+          onDismiss={() => {
+            deletion.reset();
+            setConfirmation(null);
+          }}
+          onConfirm={(password) => {
+            if (!deletion.isPending) {
+              deletion.mutate({ body: { confirmation: "DELETE", password } });
+            }
+          }}
+        />
+      )}
+    </QueryClientProvider>
+  );
+}

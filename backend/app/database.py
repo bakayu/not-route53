@@ -15,7 +15,8 @@ BUSY_TIMEOUT_MS = 5_000
 def create_database_engine(path: Path | None = None) -> Engine:
     database_path = path or Path(os.getenv("ROUTE53_DB_PATH", DEFAULT_DATABASE_PATH))
     engine = create_engine(
-        URL.create("sqlite", database=str(database_path.expanduser().resolve()))
+        URL.create("sqlite", database=str(database_path.expanduser().resolve())),
+        hide_parameters=True,
     )
 
     @event.listens_for(engine, "connect")
