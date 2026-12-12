@@ -96,6 +96,8 @@ def test_sqlite_configuration_and_first_migration(
             assert set(inspect(first).get_table_names()) == {
                 "alembic_version",
                 "sessions",
+                "hosted_zones",
+                "zone_vpc_associations",
                 "users",
                 "workspaces",
             }

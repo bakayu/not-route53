@@ -167,7 +167,7 @@ def test_reset_only_touches_owned_workspace_and_keeps_sessions(
         )
         assert forged.status_code == 422
         reset = client.post("/api/workspace/reset", headers=ORIGIN, json={})
-        assert reset.json() == {"resources_reset": 0}
+        assert reset.json() == {"resources_reset": 4}
         assert client.post("/api/workspace/reset", headers=ORIGIN).status_code == 429
         assert client.get("/api/auth/me").json() == alice
         assert (

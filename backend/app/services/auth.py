@@ -6,7 +6,6 @@ from uuid import uuid4
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
@@ -14,11 +13,16 @@ from app.models.workspace import DemoSession, User, Workspace
 from app.repositories.workspaces import (
     account_count,
     find_account,
-    find_session,
     prune_sessions,
     session_count,
 )
 from app.schemas.auth import Identity, ResetResult
+from app.services.hosted_zones import reset_zones, seed_zones
+from app.services.session_access import (
+    begin_write,
+    find_current_session,
+    require_session,
+)
 
 SESSION_TTL = 7 * 24 * 60 * 60
 ACCOUNT_LIMIT = 1000
@@ -28,10 +32,6 @@ PASSWORD_HASHER = PasswordHasher()
 # Use the same Argon2id parameters for usernames that do not exist.
 DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$MIIRqgvgQbgj220jfp0MPA$YfwJSVjtjSU0zzV/P3S9nnQ/USre2wvJMjfCIjrTQbg"
 _password_slots = BoundedSemaphore(2)
-
-
-class SessionRequired(Exception):
-    pass
 
 
 class InvalidCredentials(Exception):
@@ -70,14 +70,6 @@ def _password_matches(password_hash: str, password: str) -> bool:
         _password_slots.release()
 
 
-def _find(
-    db: Session, token: str | None, now: int
-) -> tuple[User, Workspace, DemoSession] | None:
-    if token is None or len(token) != 43 or not token.isascii():
-        return None
-    return find_session(db, sha256(token.encode()).hexdigest(), now)
-
-
 def _identity(workspace: Workspace, session: DemoSession) -> Identity:
     return Identity(
         workspace_id=workspace.id,
@@ -86,15 +78,11 @@ def _identity(workspace: Workspace, session: DemoSession) -> Identity:
     )
 
 
-def _begin_write(db: Session) -> None:
-    db.connection().execute(text("BEGIN IMMEDIATE"))
-
-
 def _issue_session(
     db: Session, workspace: Workspace, browser_token: str | None, now: int
 ) -> tuple[Identity, str]:
     prune_sessions(db, now)
-    replaced = _find(db, browser_token, now)
+    replaced = find_current_session(db, browser_token, now)
     if replaced is not None:
         db.delete(replaced[2])
         db.flush()
@@ -117,7 +105,7 @@ def register(
 ) -> tuple[Identity, str]:
     password_hash = _hash_password(password)
     with db.begin():
-        _begin_write(db)
+        begin_write(db)
         if account_count(db) >= ACCOUNT_LIMIT:
             raise DemoLimitReached
         now = int(time())
@@ -142,8 +130,8 @@ def register(
             id=str(uuid4()), display_name=username, user_id=user.id, created_at=now
         )
         db.add(workspace)
-        # Feature 2 has no resource seeds. Seed implemented resources here before issuing the session.
         db.flush()
+        seed_zones(db, workspace.id, now)
         return _issue_session(db, workspace, browser_token, now)
 
 
@@ -158,7 +146,7 @@ def login(
         raise InvalidCredentials
 
     with db.begin():
-        _begin_write(db)
+        begin_write(db)
         account = find_account(db, username)
         if (
             account is None
@@ -170,45 +158,36 @@ def login(
 
 
 def current_identity(db: Session, token: str | None) -> Identity:
-    existing = _find(db, token, int(time()))
-    if existing is None:
-        raise SessionRequired
-    _, workspace, session = existing
+    _, workspace, session = require_session(db, token, int(time()))
     return _identity(workspace, session)
 
 
 def logout(db: Session, token: str | None) -> None:
     with db.begin():
-        _begin_write(db)
-        existing = _find(db, token, int(time()))
+        begin_write(db)
+        existing = find_current_session(db, token, int(time()))
         if existing is not None:
             db.delete(existing[2])
 
 
 def reset_workspace(db: Session, token: str | None) -> ResetResult:
     with db.begin():
-        _begin_write(db)
+        begin_write(db)
         now = int(time())
-        existing = _find(db, token, now)
-        if existing is None:
-            raise SessionRequired
-        _, workspace, _ = existing
+        _, workspace, _ = require_session(db, token, now)
         if (
             workspace.last_reset_at is not None
             and now - workspace.last_reset_at < RESET_COOLDOWN
         ):
             raise DemoLimitReached
         workspace.last_reset_at = now
-        return ResetResult(resources_reset=0)
+        return ResetResult(resources_reset=reset_zones(db, workspace.id, now))
 
 
 def delete_account(db: Session, token: str | None, password: str) -> None:
     with db.begin():
-        _begin_write(db)
-        existing = _find(db, token, int(time()))
-        if existing is None:
-            raise SessionRequired
-        user, _, _ = existing
+        begin_write(db)
+        user, _, _ = require_session(db, token, int(time()))
         if not _password_matches(user.password_hash, password):
             raise IncorrectCurrentPassword
         db.delete(user)

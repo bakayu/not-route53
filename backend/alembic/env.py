@@ -1,9 +1,11 @@
 from alembic import context
 
 from app.database import create_database_engine
+from app.models.hosted_zone import HostedZone
 from app.models.workspace import Workspace
 
-target_metadata = Workspace.metadata
+target_metadata = HostedZone.metadata
+assert target_metadata is Workspace.metadata
 engine = create_database_engine()
 
 try:
