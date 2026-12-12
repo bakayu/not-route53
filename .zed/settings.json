@@ -1,0 +1,39 @@
+{
+	"languages": {
+		"JavaScript": {
+			"formatter": "auto",
+			"format_on_save": "on",
+			"prettier": {
+				"allowed": true,
+			},
+		},
+		"TypeScript": {
+			"formatter": "auto",
+			"format_on_save": "on",
+			"prettier": {
+				"allowed": true,
+			},
+		},
+		"TSX": {
+			"formatter": "auto",
+			"format_on_save": "on",
+			"prettier": {
+				"allowed": true,
+			},
+		},
+		"JSON": {
+			"formatter": "auto",
+			"format_on_save": "on",
+			"prettier": {
+				"allowed": true,
+			},
+		},
+		"CSS": {
+			"formatter": "auto",
+			"format_on_save": "on",
+			"prettier": {
+				"allowed": true,
+			},
+		},
+	},
+}
