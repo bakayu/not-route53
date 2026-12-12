@@ -1,0 +1,25 @@
+.header {
+  border-block-start: 4px solid #107c72;
+}
+
+.loading {
+  display: grid;
+  min-block-size: 75vh;
+  place-items: center;
+  font-family: "Open Sans", sans-serif;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 24px;
+  border-block-start: 1px solid #cbd9d6;
+  background: #edf5f3;
+  font:
+    14px/20px "Open Sans",
+    sans-serif;
+}
+
+.footer a {
+  color: #155e56;
+}

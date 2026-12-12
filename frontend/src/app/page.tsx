@@ -1,9 +1,5 @@
-import { ServiceStatus } from "./service-status";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return (
-    <main>
-      <ServiceStatus />
-    </main>
-  );
+  redirect("/route53");
 }

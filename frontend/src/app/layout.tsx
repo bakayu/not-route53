@@ -5,7 +5,6 @@ import { QueryProvider } from "./query-provider";
 
 export const metadata: Metadata = {
   title: "Route 53",
-  description: "Route 53 management console simulation",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

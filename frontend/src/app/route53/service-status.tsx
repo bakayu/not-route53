@@ -6,6 +6,7 @@ import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import StatusIndicator from "@cloudscape-design/components/status-indicator";
 import { ApiError, api } from "@/lib/api/client";
+import { ConsoleFlashbar } from "./console-flashbar";
 
 export function ServiceStatus() {
   const health = api.useQuery("get", "/health", undefined, {
@@ -23,8 +24,24 @@ export function ServiceStatus() {
 
   return (
     <SpaceBetween size="l">
-      <Header variant="h1">Route 53 Demo</Header>
+      <Header variant="h1">Dashboard</Header>
+      {health.isError && (
+        <ConsoleFlashbar
+          items={[
+            {
+              id: "service-status-error",
+              type: "error",
+              ariaRole: "alert",
+              content:
+                health.error instanceof ApiError
+                  ? health.error.message
+                  : "The API status could not be read.",
+            },
+          ]}
+        />
+      )}
       <Container
+        id="service-status"
         header={
           <Header
             variant="h2"
@@ -46,11 +63,7 @@ export function ServiceStatus() {
             Checking API and database
           </StatusIndicator>
         ) : health.isError ? (
-          <StatusIndicator type="error">
-            {health.error instanceof ApiError
-              ? health.error.message
-              : "The API status could not be read."}
-          </StatusIndicator>
+          <StatusIndicator type="error">Unavailable</StatusIndicator>
         ) : (
           <StatusIndicator type="success">
             API and database are ready
