@@ -41,4 +41,26 @@ If you change an API contract, regenerate the schema and the frontend declaratio
 (cd frontend && npm run generate:api)
 ```
 
-Preview this guide with `mdbook serve doc`. Build the static site with `mdbook build doc`. The output goes to `doc/book`.
+## Run the reviewer guide
+
+Start mdBook from the repository root in a third terminal. Port 3000 belongs to Next.js.
+
+```sh
+mdbook serve doc --port 3001
+```
+
+Open [the local guide](http://localhost:3001/) or follow a demo link in the console. On localhost or a loopback address the console opens this local book, including when you run a production build locally. The deployed console opens [GitHub Pages](https://bakayu.github.io/not-route53/). The API reference always opens on the console's own origin.
+
+Run `mdbook build doc` to generate the static site in `doc/book`.
+
+### Adding demo screenshots
+
+Save annotated screenshots under `doc/src/assets/screenshots/`. Use short, descriptive filenames such as `records-create.png` or `zones-import-preview.png`. Keep the original captures outside the published book.
+
+Replace each screenshot note in its chapter with a relative image link. Describe the action shown in the alt text.
+
+```markdown
+![Quick create with the record name, IPv4 value, and Create records button highlighted](./assets/screenshots/records-create.png)
+```
+
+Check the image in the local guide before publishing. Use a demo account and crop out any personal details.

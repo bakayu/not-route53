@@ -1,5 +1,6 @@
 "use client";
 
+import { useDocumentation } from "@/lib/documentation";
 import { AwsLogo, disclaimer } from "@/components/branding";
 import Alert from "@cloudscape-design/components/alert";
 import Button from "@cloudscape-design/components/button";
@@ -36,6 +37,7 @@ export function LoginForm({
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const { demoUrl } = useDocumentation();
   const identity = useIdentity();
   const client = useQueryClient();
   const router = useRouter();
@@ -241,7 +243,16 @@ export function LoginForm({
           </video>
         </div>
       </div>
-      <footer className={styles.footer}>{disclaimer}</footer>
+      <footer className={styles.footer}>
+        {disclaimer}{" "}
+        <a
+          href={demoUrl(registration ? "register" : "signIn")}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {registration ? "Registration demo" : "Sign-in demo"}
+        </a>
+      </footer>
     </main>
   );
 }

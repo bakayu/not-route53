@@ -1,6 +1,6 @@
 "use client";
 
-import { apiReferencePath, reviewerGuideUrl } from "@/lib/documentation";
+import { apiReferencePath, useDocumentation } from "@/lib/documentation";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import Box from "@cloudscape-design/components/box";
 import Button from "@cloudscape-design/components/button";
@@ -97,6 +97,7 @@ function Notifications() {
 }
 
 export function DashboardContent() {
+  const { reviewerGuideUrl, demoUrl } = useDocumentation();
   const zones = useQuery(zonesQuery);
   return (
     <SpaceBetween size="m">
@@ -147,8 +148,19 @@ export function DashboardContent() {
         }
       >
         <div className={styles.resources}>
-          <a href={reviewerGuideUrl}>Reviewer guide</a>
-          <a href={apiReferencePath}>API reference</a>
+          <a
+            href={demoUrl("dashboard")}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Dashboard demo
+          </a>
+          <a href={reviewerGuideUrl} target="_blank" rel="noopener noreferrer">
+            Reviewer guide
+          </a>
+          <a href={apiReferencePath} target="_blank" rel="noopener noreferrer">
+            API reference
+          </a>
         </div>
       </Container>
       <ServiceStatus />

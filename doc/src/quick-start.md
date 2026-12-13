@@ -1,35 +1,60 @@
 # Quick Start
 
-Not AWS Route 53 is a hosted-zone and DNS record manager built for the Arcfront take-home assignment. You get a Route 53-style console where you can create zones, edit record sets, and test bulk changes in your own workspace.
+Open the [live console](https://route53.ayuch.dev/) and [create a demo account](./demo-account.md#register). Choose a new username and a password you use nowhere else. Each account owns a separate workspace. You can return to it from another browser with the same credentials.
 
-## Try the Console
+## Try a change
 
-Open the [live console](https://route53.ayuch.dev/) and register a demo account. Use a throwaway password. The app does not connect to your AWS account.
+1. Open **Hosted zones** and choose `example.org`. It starts with only two default record sets.
+2. Choose **Create record**. [Create an A record](./demo-records.md#create-records) named `www` with the value `192.0.2.10` and a TTL of 300 seconds.
+3. Select `www.example.org`, choose **Edit record**, change the TTL to 600, and save.
+4. Sign out and sign back in. Filter the records by `www` and verify that the TTL is still 600.
+5. Delete the record to return the zone to its original two sets.
 
-1. Open **Hosted zones** and select a sample zone or create one for `example.net`.
-2. Under **Records**, create an A record called `www` with the value `192.0.2.10`. Leave the TTL at 300 seconds.
-3. Select the new record and use **Edit record** to change the TTL. Reload the page to see that the change persists.
-4. Use **Add another record** in quick create, or define several records in the wizard. Try submitting two identical record sets to see the batch rejected without a partial write.
-5. Sign out and sign back in. Your workspace and changes will still be there.
+To start over, open the account menu and choose **Reset workspace**. This removes your custom zones and records and restores the sample data. Your account and active sessions stay in place.
 
-Use **Reset workspace** in the account menu to restore sample data. Reset keeps your account and removes your custom zones and records. **Delete account** removes your account and workspace and requires confirmation and your password.
+## What comes with your workspace
 
-## What You Can Try
+Registration and reset create **4 Standard zones and 17 record sets**. All four start without tags. Signing in again preserves your edits.
 
-- **Public and private zones:** Create zones, edit metadata and tags, and select a simulated VPC for a private zone.
-- **Record management:** Create, edit, filter, and delete records using Simple routing. Default NS and SOA records have deletion protection.
-- **Bulk changes:** Create several records together or delete a selection. The whole operation succeeds or rolls back.
+| Hosted zone | Type | Record sets | Starting configuration |
+| --- | --- | ---: | --- |
+| `example.com` | Public | 11 | Description “Primary site” and nine extra records |
+| `example.org` | Public | 2 | Default records only |
+| `preview.example.net` | Public | 2 | Default records only |
+| `internal.example.com` | Private | 2 | Associated with East network in `us-east-1` |
 
-The app stores DNS data for the demo. It does not serve DNS traffic, provision VPCs, or call AWS. Health checks and other unfinished sections are marked Coming soon. Bulk requests also have a 4 KiB body limit, so split large batches into smaller requests.
+Every zone, including a new one you create, gets two fictional records at its root. The NS set contains two values and counts as one record set.
 
-## Import and Export a Zone
+| Type | TTL in seconds | Values |
+| --- | ---: | --- |
+| NS | 172800 | `ns1.example.net.` and `ns2.example.net.` |
+| SOA | 900 | `ns1.example.net. hostmaster.example.net. 1 7200 900 1209600 86400` |
 
-Open a hosted zone, then choose **Import zone file** in its Records tab. Load the [sample BIND file](https://github.com/bakayu/not-route53/blob/master/examples/import.example.zone) or paste its contents. The sample uses relative names and works with any zone that has no conflicting records. The preview validates automatically as you edit. Review the normalized records, then choose **Import**.
+### Extra records in example.com
 
-Imports accept up to 32,768 characters. The preview reports skipped default apex NS and SOA records. A conflict with any other existing record set rejects the whole import. Use **Export zone** to download the current zone, including the defaults, as JSON or BIND. JSON is available for export only.
+These nine sets each have a TTL of 300 seconds. Names in the first column are relative to `example.com`. The `@` symbol means the zone root.
 
-## Console Settings
+| Name | Type | Value |
+| --- | --- | --- |
+| `www` | A | `192.0.2.10` |
+| `www` | AAAA | `2001:db8::10` |
+| `preview` | CNAME | `www.example.com.` |
+| `@` | MX | `10 mail.example.com.` |
+| `dev` | NS | `ns1.example.net.` |
+| `reverse-demo` | PTR | `www.example.com.` |
+| `_sip._tcp` | SRV | `10 5 5060 sip.example.com.` |
+| `@` | CAA | `0 issue "example.net"` |
+| `@` | TXT | `"Example workspace"` |
 
-Open **Settings** in the console header to switch between light and dark mode. Your browser remembers the selection.
+### Mock VPC catalog
 
-Press `Alt+S` to focus global search, `/` to focus the current table filter, `?` to view keyboard shortcuts, or `Escape` to close help or the details panel. While editing text, use the field's own keyboard controls.
+Private zones use four fixed choices. East network and East applications are in `us-east-1`, Europe network is in `eu-west-1`, and Mumbai network is in `ap-south-1`. The selected associations persist in SQLite. They have no effect on real networks.
+
+## What else to try
+
+- [Hosted zones](./demo-zones.md) covers public and private zones, search, editing, and deletion. Try saving a description, tier, or tag and reloading the page.
+- [DNS records](./demo-records.md) covers Simple routing, filtering, Quick create, the wizard, and bulk changes. Try submitting a duplicate in a batch to see the entire batch rejected.
+- [Zone import and export](./demo-transfer.md) covers BIND preview and import, plus JSON and BIND downloads.
+- [Console settings](./demo-console.md#console-settings) covers dark mode, keyboard shortcuts, and panel placement.
+
+The assignment covers console workflows. The app never calls AWS or serves DNS. Tier selection saves metadata without enabling AWS services or billing. Aliases, additional routing policies, and record protection controls are disabled. Health checks, Resolver, Profiles, traffic policies, and domain registration are placeholder pages.
