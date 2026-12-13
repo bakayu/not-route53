@@ -10,13 +10,26 @@
   background: #f9f9f9;
   box-shadow: inset 0 -1px #e4e1dd;
 }
+.header
+  :is(button:enabled, a:not([aria-disabled="true"])):is(
+    :hover,
+    :focus-visible
+  ) {
+  &,
+  & :is(span, svg) {
+    color: #315eff !important;
+  }
+}
+
 .identity {
-  color: #15181d;
-  font:
-    700 18px/24px "Open Sans",
-    sans-serif;
-  text-decoration: none;
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  padding-inline-end: 16px;
+  border-inline-end: 1px solid #e4e1dd;
+}
+.servicesGrid path {
+  stroke: none !important;
+  fill: currentColor !important;
 }
 .search {
   width: min(540px, 38vw);
@@ -46,17 +59,20 @@
   display: grid;
   min-block-size: 75vh;
   place-items: center;
-  font-family: "Open Sans", sans-serif;
+  font-family: "Amazon Ember", "Open Sans", sans-serif;
 }
 
 .footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
   padding: 8px 24px;
   border-block-start: 1px solid #e4e1dd;
   background: #f9f9f9;
   font:
-    11px/16px "Open Sans",
+    11px/16px "Amazon Ember",
+    "Open Sans",
     sans-serif;
 }
 
@@ -66,7 +82,10 @@
 
 /* Preserve Cloudscape's disclosure rotation and keyboard interaction. */
 .console
-  [role="button"][aria-expanded]
+  :is(
+    [role="button"][aria-expanded],
+    button:is([aria-haspopup="listbox"], [role="combobox"])
+  )
   svg[data-awsui-icon-animated]
   path:global(.filled) {
   d: path("M4 6 L8 10 L12 6");
@@ -79,12 +98,18 @@
   color: #211f1c !important;
 }
 
+.console [aria-label="Breadcrumbs"] a:is(:hover, :focus-visible) {
+  color: #315eff !important;
+}
+
 .console [aria-label="Breadcrumbs"] svg[aria-hidden="true"] path {
   d: path("M10 2 L6 14");
 }
 
 .console :is(h1, h2, h3) {
-  letter-spacing: -0.035em;
+  font-family:
+    "Amazon Ember Display", "Amazon Ember", "Arial Narrow", Arial, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .console [aria-label="Service navigation"] [role="button"][aria-expanded] {
@@ -104,6 +129,7 @@
 .console
   button[aria-label="Open service navigation"]
   svg:has(> path:nth-child(3)) {
+  overflow: hidden;
   & > path {
     stroke-width: 1.5 !important;
   }
@@ -121,19 +147,25 @@
 @media (prefers-reduced-motion: no-preference) {
   .console button[aria-label="Open service navigation"] svg > path:first-child,
   .console aside [role="toolbar"] :global(.awsui-icon-panel) {
-    transition: translate 180ms ease-out;
+    transition: translate 280ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .console
     button[aria-label="Open service navigation"]:is(:hover, :focus-visible)
     svg
     > path:first-child {
-    translate: -2px;
+    translate: -8px;
   }
   .console
     aside
     [role="toolbar"]
     button:is(:hover, :focus-visible)
     :global(.awsui-icon-panel) {
-    translate: 1.5px;
+    translate: 12px;
   }
+}
+
+.console
+  button:is([aria-haspopup="listbox"], [role="combobox"]):not(:disabled)
+  svg {
+  color: #302e2b;
 }

@@ -3,6 +3,7 @@
 import Table from "@cloudscape-design/components/table";
 import { RecordValues } from "./record-values";
 import Alert from "@cloudscape-design/components/alert";
+import Box from "@cloudscape-design/components/box";
 import Button from "@cloudscape-design/components/button";
 import Modal from "@cloudscape-design/components/modal";
 import SpaceBetween from "@cloudscape-design/components/space-between";
@@ -13,26 +14,35 @@ import { api } from "@/lib/api/client";
 import { recordQuery, refreshRecords, type DnsRecord } from "./records";
 
 export function RecordDelete({
-  record,
+  records,
+  zoneId,
   onDismiss,
 }: {
-  record: DnsRecord;
+  records: DnsRecord[];
+  zoneId: string;
   onDismiss: () => void;
 }) {
   const client = useQueryClient();
   const { addNotice, setRecordIds, setEditingRecord } = useZoneUi();
+  const multiple = records.length > 1;
   const remove = api.useMutation(
-    "delete",
-    "/api/hosted-zones/{zone_id}/records/{record_id}",
+    "post",
+    "/api/hosted-zones/{zone_id}/records/bulk-delete",
     {
-      async onSuccess() {
+      async onSuccess({ deleted_count }) {
         setRecordIds([]);
         setEditingRecord(false);
-        await refreshRecords(client, record.zone_id);
-        client.removeQueries({
-          queryKey: recordQuery(record.zone_id, record.id).queryKey,
-        });
-        addNotice("Record set deleted.", record.name);
+        for (const record of records)
+          client.removeQueries({
+            queryKey: recordQuery(zoneId, record.id).queryKey,
+          });
+        await refreshRecords(client, zoneId);
+        addNotice(
+          multiple
+            ? `${deleted_count} record sets deleted.`
+            : "Record set deleted.",
+          multiple ? zoneId : records[0].name,
+        );
         onDismiss();
       },
     },
@@ -40,40 +50,47 @@ export function RecordDelete({
   return (
     <Modal
       visible
-      header="Delete record set?"
+      header={
+        multiple
+          ? `Delete ${records.length} record sets?`
+          : "Delete record set?"
+      }
       closeAriaLabel="Close delete confirmation"
       onDismiss={() => {
         if (!remove.isPending) onDismiss();
       }}
       footer={
-        <SpaceBetween direction="horizontal" size="xs">
-          <Button disabled={remove.isPending} onClick={onDismiss}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            loading={remove.isPending}
-            disabled={remove.isPending}
-            onClick={() => {
-              remove.mutate({
-                params: {
-                  path: { zone_id: record.zone_id, record_id: record.id },
-                },
-              });
-            }}
-          >
-            Delete record set
-          </Button>
-        </SpaceBetween>
+        <Box float="right">
+          <SpaceBetween direction="horizontal" size="xs">
+            <Button disabled={remove.isPending} onClick={onDismiss}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={remove.isPending}
+              disabled={remove.isPending}
+              onClick={() => {
+                remove.mutate({
+                  params: { path: { zone_id: zoneId } },
+                  body: records.map((item) => item.id),
+                });
+              }}
+            >
+              {multiple ? "Delete record sets" : "Delete record set"}
+            </Button>
+          </SpaceBetween>
+        </Box>
       }
     >
       <SpaceBetween size="m">
         <div>
-          Delete the {record.record_type} record set for{" "}
-          <strong>{record.name}</strong>?
+          {multiple
+            ? `Permanently delete all ${records.length} selected record sets?`
+            : `Permanently delete the ${records[0].record_type} record set for ${records[0].name}?`}{" "}
+          This action cannot be undone.
         </div>
         <Table
-          items={[record]}
+          items={records}
           variant="embedded"
           columnDefinitions={[
             { header: "Record name", cell: (item) => item.name },

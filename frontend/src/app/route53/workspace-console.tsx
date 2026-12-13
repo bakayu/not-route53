@@ -59,12 +59,18 @@ export function WorkspaceConsole({
     const accent = "#315eff";
     const canvas = "#f9f9f9";
     const divider = "#e4e1dd";
+    const bodyFont = '"Amazon Ember", "Open Sans", sans-serif';
+    const headingFont =
+      '"Amazon Ember Display", "Amazon Ember", "Arial Narrow", Arial, sans-serif';
     const theme = applyTheme({
       theme: {
         tokens: {
           borderRadiusButton: "4px",
           borderRadiusInput: "4px",
           borderRadiusContainer: "2px",
+          fontFamilyBase: bodyFont,
+          fontFamilyHeading: headingFont,
+          fontFamilyDisplay: headingFont,
           fontSizeBodyM: "13px",
           fontSizeBodyS: "11px",
           fontSizeTabs: "13px",

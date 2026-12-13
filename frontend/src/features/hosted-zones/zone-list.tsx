@@ -1,4 +1,5 @@
 "use client";
+import { InfoButton } from "@/components/info-button";
 import { NavButton } from "@/components/nav-button";
 
 import { useCollection } from "@cloudscape-design/collection-hooks";
@@ -13,6 +14,7 @@ import SpaceBetween from "@cloudscape-design/components/space-between";
 import Table, { type TableProps } from "@cloudscape-design/components/table";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import styles from "./zone-list.module.css";
 import { useEffect, useState } from "react";
 import { requestErrorMessage } from "@/features/auth/identity";
 import { ZoneDelete } from "./zone-delete";
@@ -30,16 +32,20 @@ import {
 const columns: TableProps.ColumnDefinition<Zone>[] = [
   {
     id: "name",
-    width: 305,
+    width: 245,
     minWidth: 80,
     header: "Hosted zone name",
 
     sortingField: "name",
-    cell: (zone) => <Link href={zonePath(zone.id)}>{zoneName(zone.name)}</Link>,
+    cell: (zone) => (
+      <Link className={styles.name} href={zonePath(zone.id)}>
+        {zoneName(zone.name)}
+      </Link>
+    ),
   },
   {
     id: "tier",
-    width: 150,
+    width: 195,
     minWidth: 80,
     header: "Tier",
     sortingField: "tier",
@@ -47,7 +53,7 @@ const columns: TableProps.ColumnDefinition<Zone>[] = [
   },
   {
     id: "type",
-    width: 160,
+    width: 195,
     minWidth: 80,
     header: "Type",
     sortingField: "zone_type",
@@ -55,14 +61,14 @@ const columns: TableProps.ColumnDefinition<Zone>[] = [
   },
   {
     id: "creator",
-    width: 180,
+    width: 195,
     minWidth: 80,
     header: "Created by",
     cell: () => "Route 53",
   },
   {
     id: "count",
-    width: 170,
+    width: 195,
     minWidth: 80,
     header: "Record count",
     sortingField: "record_count",
@@ -70,7 +76,7 @@ const columns: TableProps.ColumnDefinition<Zone>[] = [
   },
   {
     id: "description",
-    width: 300,
+    width: 195,
     minWidth: 80,
     header: "Description",
     sortingField: "description",
@@ -78,7 +84,7 @@ const columns: TableProps.ColumnDefinition<Zone>[] = [
   },
   {
     id: "id",
-    width: 360,
+    width: 195,
     minWidth: 80,
     header: "Hosted zone ID",
     sortingField: "id",
@@ -88,7 +94,7 @@ const columns: TableProps.ColumnDefinition<Zone>[] = [
 export function ZoneList() {
   const query = useQuery(zonesQuery);
   const { selectedIds, setSelectedIds, setPanelOpen } = useZoneUi();
-  const { pageSize, ...tablePreferences } = useTablePreferences(
+  const { pageSize, tablePreferences } = useTablePreferences(
     "hosted-zone-table",
     columns,
     [5, 10, 20, 50],
@@ -172,6 +178,7 @@ export function ZoneList() {
           collection.collectionProps.onSortingChange?.(event);
         }}
         loading={query.isPending}
+        skeleton={{ totalRows: 6 }}
         loadingText="Loading hosted zones"
         empty={query.isError ? undefined : collection.collectionProps.empty}
         ariaLabels={{
@@ -182,6 +189,7 @@ export function ZoneList() {
         }}
         header={
           <Header
+            info={<InfoButton />}
             variant="h1"
             counter={
               query.data
@@ -232,6 +240,7 @@ export function ZoneList() {
         }
         filter={
           <PropertyFilter
+            disabled={query.isPending}
             {...collection.propertyFilterProps}
             filteringPlaceholder="Filter hosted zones"
             filteringAriaLabel="Filter hosted zones"

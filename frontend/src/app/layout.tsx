@@ -4,7 +4,8 @@ import "./globals.css";
 import { QueryProvider } from "./query-provider";
 
 export const metadata: Metadata = {
-  title: "Route 53",
+  title: "Route53 Clone",
+  icons: { icon: "/route-53.ico" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

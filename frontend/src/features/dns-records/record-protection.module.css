@@ -1,0 +1,11 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 2px;
+  padding-inline: 2px;
+  background: #f3f2f1;
+  color: #68645d;
+  font-size: 12px;
+  white-space: nowrap;
+}

@@ -7,7 +7,7 @@ export function InfoButton() {
     <Link
       variant="info"
       aria-expanded={helpOpen}
-      onFollow={() => setHelpOpen(!helpOpen)}
+      onFollow={() => setHelpOpen(true)}
     >
       Info
     </Link>

@@ -1,8 +1,9 @@
 "use client";
 
 import Alert from "@cloudscape-design/components/alert";
+import { RecordProtection } from "./record-protection";
 import KeyValuePairs from "@cloudscape-design/components/key-value-pairs";
-import Spinner from "@cloudscape-design/components/spinner";
+import Skeleton from "@cloudscape-design/components/skeleton";
 import { panelLabels } from "@/components/panel-labels";
 import SplitPanel from "@cloudscape-design/components/split-panel";
 import { useQuery } from "@tanstack/react-query";
@@ -26,8 +27,10 @@ function RecordPanelContent({
   const query = useQuery({ ...recordQuery(zoneId, recordId), retry: false });
   if (query.isPending)
     return (
-      <div role="status">
-        <Spinner /> Loading record set
+      <div role="status" aria-label="Loading record set">
+        <Skeleton variant="text-heading-xl" width="35%" />
+        <Skeleton />
+        <Skeleton width="75%" />
       </div>
     );
   if (!query.data)
@@ -72,7 +75,7 @@ function RecordPanelContent({
           { label: "Alias", value: "No" },
           {
             label: "Record protection",
-            value: record.is_default ? "Default" : "Not protected",
+            value: <RecordProtection />,
           },
           {
             label: "Routing policy",

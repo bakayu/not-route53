@@ -1,3 +1,4 @@
+import { AwsLogo } from "@/components/branding";
 import TopNavigation from "@cloudscape-design/components/top-navigation";
 import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import Link from "next/link";
@@ -32,13 +33,28 @@ export function ConsoleHeader({
   const { helpOpen, setHelpOpen } = useZoneUi();
   return (
     <header id="console-header" className={styles.header}>
-      <Link className={styles.identity} href={consoleHome.href}>
-        Route 53
+      <Link
+        aria-label="Route 53 home"
+        className={styles.identity}
+        href={consoleHome.href}
+      >
+        <AwsLogo width={36} />
       </Link>
       <ButtonDropdown
         ariaLabel="Services"
         variant="icon"
-        iconName="grid-view"
+        iconSvg={
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <g className={styles.servicesGrid}>
+              {[0, 6, 12].map((y) => (
+                <path
+                  key={y}
+                  d={`M0 ${y}h4v4H0z M6 ${y}h4v4H6z M12 ${y}h4v4h-4z`}
+                />
+              ))}
+            </g>
+          </svg>
+        }
         items={[
           { id: consoleHome.href, text: consoleHome.label },
           { id: zonesPath, text: "Hosted zones" },

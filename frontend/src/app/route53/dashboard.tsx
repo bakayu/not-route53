@@ -6,10 +6,11 @@ import Button from "@cloudscape-design/components/button";
 import ColumnLayout from "@cloudscape-design/components/column-layout";
 import Container from "@cloudscape-design/components/container";
 import Header from "@cloudscape-design/components/header";
-import Input from "@cloudscape-design/components/input";
+import { NavButton } from "@/components/nav-button";
 import Pagination from "@cloudscape-design/components/pagination";
 import SpaceBetween from "@cloudscape-design/components/space-between";
-import Spinner from "@cloudscape-design/components/spinner";
+import Skeleton from "@cloudscape-design/components/skeleton";
+import Icon from "@cloudscape-design/components/icon";
 import Table from "@cloudscape-design/components/table";
 import TextFilter from "@cloudscape-design/components/text-filter";
 import { useQuery } from "@tanstack/react-query";
@@ -24,17 +25,20 @@ const services = [
   [
     "Availability monitoring",
     "Monitor the health of applications and endpoints.",
-    "Create health check",
+    "Health checks",
+    "/route53/healthchecks",
   ],
   [
     "Traffic management",
     "Use policies to route traffic to multiple endpoints.",
-    "Create policy",
+    "Traffic policies",
+    "/route53/trafficpolicies",
   ],
   [
     "Domain registration",
     "Register a domain name for your application.",
-    "Register domain",
+    "Registered domains",
+    "/route53/domains",
   ],
 ];
 
@@ -107,7 +111,9 @@ export function DashboardContent() {
                 {zones.data.total}
               </Link>
             ) : zones.isPending ? (
-              <Spinner />
+              <div role="status" aria-label="Loading hosted zone count">
+                <Skeleton width="48px" variant="text-display-l" />
+              </div>
             ) : (
               <Button onClick={() => void zones.refetch()}>
                 Retry loading zones
@@ -117,35 +123,28 @@ export function DashboardContent() {
               {zones.data?.total === 1 ? "Hosted zone" : "Hosted zones"}
             </div>
           </Box>
-          {services.map(([title, description, action]) => (
+          {services.map(([title, description, action, href]) => (
             <Box key={title} textAlign="center">
               <SpaceBetween size="xs">
                 <Box variant="h3">{title}</Box>
                 <div>{description}</div>
-                <Button disabled disabledReason={title + " is unavailable."}>
-                  {action}
-                </Button>
+                <NavButton href={href}>{action}</NavButton>
               </SpaceBetween>
             </Box>
           ))}
         </ColumnLayout>
       </Container>
       <Container header={<Header variant="h2">Register domain</Header>}>
-        <SpaceBetween size="xs">
-          <div>
-            Domain availability checks and registration are unavailable.
-          </div>
-          <Input
-            disabled
-            value=""
-            placeholder="Enter a domain name"
-            ariaLabel="Domain name"
-          />
-          <Button disabled>Check</Button>
-        </SpaceBetween>
+        <NavButton href="/route53/domains">View registered domains</NavButton>
       </Container>
       <Notifications />
-      <Container header={<Header variant="h2">More resources</Header>}>
+      <Container
+        header={
+          <Header variant="h2">
+            More resources <Icon name="external" />
+          </Header>
+        }
+      >
         <div className={styles.resources}>
           <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html">
             Documentation

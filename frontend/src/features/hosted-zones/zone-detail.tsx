@@ -12,7 +12,7 @@ import { RecordTable } from "@/features/dns-records/record-table";
 import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Table from "@cloudscape-design/components/table";
-import Spinner from "@cloudscape-design/components/spinner";
+import Skeleton from "@cloudscape-design/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,8 +44,10 @@ export function ZoneDetail({
 
   if (query.isPending)
     return (
-      <div role="status">
-        <Spinner /> Loading hosted zone
+      <div role="status" aria-label="Loading hosted zone">
+        <Skeleton variant="text-heading-xl" width="35%" />
+        <Skeleton />
+        <Skeleton width="75%" />
       </div>
     );
   if (!query.data) {

@@ -1,4 +1,8 @@
 "use client";
+import styles from "./zone-form.module.css";
+import Checkbox from "@cloudscape-design/components/checkbox";
+import Box from "@cloudscape-design/components/box";
+import { InfoButton } from "@/components/info-button";
 import { NavButton } from "@/components/nav-button";
 
 import Alert from "@cloudscape-design/components/alert";
@@ -97,7 +101,7 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
     : new Set(tags.map(({ key }) => key)).size !== tags.length
       ? "Tag keys must be unique."
       : undefined;
-  const title = zone ? "Edit hosted zone" : "Create hosted zone";
+  const title = zone ? `Edit ${name}` : "Create hosted zone";
 
   return (
     <form
@@ -130,89 +134,152 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
       }}
     >
       <SpaceBetween size="l">
-        <Header variant="h1">{title}</Header>
+        <Header variant="h1" info={<InfoButton />}>
+          {title}
+        </Header>
         {error && <Alert type="error">{requestErrorMessage(error)}</Alert>}
         <Container
-          header={<Header variant="h2">Hosted zone configuration</Header>}
+          header={
+            <Header
+              variant="h2"
+              description="A hosted zone contains records that specify how to route traffic for a domain, such as example.com, and its subdomains."
+            >
+              {zone ? "Edit hosted zone" : "Hosted zone configuration"}
+            </Header>
+          }
         >
-          <SpaceBetween size="l">
-            <FormField
-              label="Domain name"
-              errorText={submitted && !zone ? nameError : undefined}
-            >
-              {zone ? (
-                <div>{name}</div>
-              ) : (
-                <Input
-                  value={name}
-                  placeholder="example.com"
-                  disabled={pending}
-                  onChange={({ detail }) => setName(detail.value)}
-                />
-              )}
-            </FormField>
-            <FormField
-              label="Description (optional)"
-              constraintText="Up to 256 characters"
-              errorText={submitted ? descriptionError : undefined}
-            >
-              <Textarea
-                value={description}
-                disabled={pending}
-                onChange={({ detail }) => setDescription(detail.value)}
-              />
-            </FormField>
-            {zone && (
-              <KeyValuePairs
-                items={[
-                  { label: "Hosted zone ID", value: zone.id },
-                  { label: "Record count", value: zone.record_count },
-                ]}
-              />
-            )}
-            <FormField stretch label="Type">
-              {zone ? (
-                <div>{zoneType(type)}</div>
-              ) : (
-                <Tiles
-                  columns={2}
-                  value={type}
-                  onChange={({ detail }) =>
-                    setType(detail.value === "private" ? "private" : "public")
+          <div className={styles.configuration}>
+            <div className={styles.fields}>
+              <SpaceBetween size="l">
+                {zone ? (
+                  <KeyValuePairs
+                    columns={1}
+                    items={[
+                      { label: "Domain name", value: name },
+                      { label: "Hosted zone ID", value: zone.id },
+                      { label: "Record count", value: zone.record_count },
+                      { label: "Type", value: zoneType(type) + " hosted zone" },
+                    ]}
+                  />
+                ) : (
+                  <FormField
+                    stretch
+                    info={<InfoButton />}
+                    label="Domain name"
+                    description="Enter the domain or subdomain you want to route traffic for."
+                    constraintText="Use letters (a–z), numbers and hyphens. Separate labels with dots. Each label can have up to 63 characters and must start and end with a letter or number."
+                    errorText={submitted ? nameError : undefined}
+                  >
+                    <Input
+                      value={name}
+                      placeholder="example.com"
+                      disabled={pending}
+                      onChange={({ detail }) => setName(detail.value)}
+                    />
+                  </FormField>
+                )}
+                <FormField
+                  stretch
+                  label={
+                    <>
+                      Description - <i>optional</i>
+                    </>
                   }
-                  items={[
-                    {
-                      value: "public",
-                      label: "Public hosted zone",
-                      disabled: pending,
-                    },
-                    {
-                      value: "private",
-                      label: "Private hosted zone",
-                      disabled: pending,
-                    },
-                  ]}
-                />
-              )}
-            </FormField>
-            <FormField
-              stretch
-              label={<span id="tier">Tier</span>}
-              constraintText="Tier is stored as metadata."
-            >
-              <Tiles
-                columns={2}
-                value={tier}
-                onChange={({ detail }) =>
-                  setTier(detail.value === "advanced" ? "advanced" : "standard")
-                }
-                items={[
-                  { value: "standard", label: "Standard", disabled: pending },
-                  { value: "advanced", label: "Advanced", disabled: pending },
-                ]}
-              />
-            </FormField>
-          </SpaceBetween>
+                  info={<InfoButton />}
+                  description="Use this description to distinguish hosted zones with the same name."
+                  constraintText={`The description can have up to 256 characters. ${[...description].length}/256`}
+                  errorText={submitted ? descriptionError : undefined}
+                >
+                  <Textarea
+                    rows={3}
+                    placeholder="The hosted zone is used for..."
+                    value={description}
+                    disabled={pending}
+                    onChange={({ detail }) => setDescription(detail.value)}
+                  />
+                </FormField>
+                {!zone && (
+                  <FormField
+                    stretch
+                    label="Type"
+                    info={<InfoButton />}
+                    description="Choose whether to route traffic on the internet or within a VPC."
+                  >
+                    <Tiles
+                      columns={2}
+                      value={type}
+                      onChange={({ detail }) =>
+                        setType(
+                          detail.value === "private" ? "private" : "public",
+                        )
+                      }
+                      items={[
+                        {
+                          value: "public",
+                          label: "Public hosted zone",
+                          description: "Route internet traffic to your domain.",
+                          disabled: pending,
+                        },
+                        {
+                          value: "private",
+                          label: "Private hosted zone",
+                          description:
+                            "Route traffic within the VPCs associated with this zone.",
+                          disabled: pending,
+                        },
+                      ]}
+                    />
+                  </FormField>
+                )}
+                <FormField
+                  stretch
+                  label={<span id="tier">Tier</span>}
+                  description="Choose a tier for this hosted zone. Changing the tier only updates the zone’s label."
+                >
+                  <Tiles
+                    columns={2}
+                    value={tier}
+                    onChange={({ detail }) =>
+                      setTier(
+                        detail.value === "advanced" ? "advanced" : "standard",
+                      )
+                    }
+                    items={[
+                      {
+                        value: "standard",
+                        label: "Standard",
+                        description:
+                          "Manage DNS records for the domain and its subdomains.",
+                        disabled: pending,
+                      },
+                      {
+                        value: "advanced",
+                        label: "Advanced",
+                        description:
+                          "Additional safeguards and change history are unavailable.",
+                        disabled: pending,
+                      },
+                    ]}
+                  />
+                </FormField>
+                {type === "private" && (
+                  <FormField
+                    stretch
+                    label="Public DNS fallback"
+                    info={<InfoButton />}
+                  >
+                    <Checkbox
+                      checked={false}
+                      disabled
+                      description="Look up names in public DNS when they are missing from this private zone. This option is unavailable."
+                    >
+                      Enable public DNS fallback
+                    </Checkbox>
+                  </FormField>
+                )}
+              </SpaceBetween>
+            </div>
+          </div>
         </Container>
         {type === "private" && (
           <VpcFields
@@ -228,19 +295,26 @@ export function ZoneForm({ zone }: { zone?: Zone }) {
           disabled={pending}
           error={submitted ? tagError : undefined}
         />
-        <SpaceBetween direction="horizontal" size="xs">
-          <NavButton formAction="none" href={cancelPath} disabled={pending}>
-            Cancel
-          </NavButton>
-          <Button
-            loading={pending}
-            disabled={pending}
-            formAction="submit"
-            variant="primary"
-          >
-            {zone ? "Save changes" : "Create hosted zone"}
-          </Button>
-        </SpaceBetween>
+        <Box float="right">
+          <SpaceBetween direction="horizontal" size="xs">
+            <NavButton
+              variant="link"
+              formAction="none"
+              href={cancelPath}
+              disabled={pending}
+            >
+              Cancel
+            </NavButton>
+            <Button
+              loading={pending}
+              disabled={pending}
+              formAction="submit"
+              variant="primary"
+            >
+              {zone ? "Save changes" : "Create hosted zone"}
+            </Button>
+          </SpaceBetween>
+        </Box>
       </SpaceBetween>
     </form>
   );

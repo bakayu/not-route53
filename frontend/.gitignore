@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# Local animation source. Ship the compressed MP4 and WebP poster.
+/public/pfp.gif

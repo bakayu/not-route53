@@ -1,5 +1,7 @@
 "use client";
 
+import { disclaimer } from "@/components/branding";
+import { readPreference, savePreference } from "@/lib/preferences";
 import { useQuery } from "@tanstack/react-query";
 import HelpPanel from "@cloudscape-design/components/help-panel";
 import { ConsoleHeader, type AccountActions } from "./console-header";
@@ -72,22 +74,8 @@ navigation.push(
   },
 );
 
-function readPanelPreference(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function savePanelPreference(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* Browser storage is optional. */
-  }
-}
 function panelSize(position: string, fallback: number) {
-  const size = Number(readPanelPreference("panel-" + position));
+  const size = Number(readPreference("panel-" + position));
   return Number.isFinite(size) && size > 0 ? size : fallback;
 }
 
@@ -104,6 +92,9 @@ export function ConsoleShell({
   const zonePage =
     pathname === zonesPath || pathname.startsWith(`${zonesPath}/`);
   const zoneList = pathname === zonesPath;
+  const formPage =
+    zonePage && (pathname.endsWith("/create") || pathname.endsWith("/edit"));
+  const zoneForm = formPage && !pathname.endsWith("/records/create");
   const recordZoneId = pathname.startsWith(`${zonesPath}/`)
     ? pathname.slice(zonesPath.length + 1).split("/")
     : [];
@@ -140,7 +131,7 @@ export function ConsoleShell({
       ? records.data?.items.find((item) => item.id === recordIds[0])
       : undefined;
   const [position, setPosition] = useState<"side" | "bottom">(() =>
-    readPanelPreference("hosted-zone-panel") === "bottom" ? "bottom" : "side",
+    readPreference("hosted-zone-panel") === "bottom" ? "bottom" : "side",
   );
   const [sizes, setSizes] = useState(() => ({
     side: panelSize("side", 380),
@@ -148,7 +139,7 @@ export function ConsoleShell({
   }));
   function changePosition(next: "side" | "bottom") {
     setPosition(next);
-    savePanelPreference("hosted-zone-panel", next);
+    savePreference("hosted-zone-panel", next);
   }
   const messages: FlashbarProps.MessageDefinition[] = notices.map(
     ({ id, content }) => ({
@@ -200,11 +191,18 @@ export function ConsoleShell({
         changePosition={changePosition}
       />
       <AppLayout
+        key={formPage ? "form" : "console"}
         headerSelector="#console-header"
         footerSelector="#console-footer"
-        contentType={zoneList || recordZone ? "table" : "default"}
+        contentType={
+          formPage ? "form" : zoneList || recordZone ? "table" : "default"
+        }
         maxContentWidth={
-          zoneList || recordZone || pathname === consoleHome.href ? 2400 : 1400
+          formPage
+            ? 1620
+            : zoneList || recordZone || pathname === consoleHome.href
+              ? 2400
+              : 1400
         }
         toolsOpen={helpOpen}
         onToolsChange={({ detail }) => setHelpOpen(detail.open)}
@@ -212,15 +210,34 @@ export function ConsoleShell({
           <HelpPanel
             header={
               <h2>
-                {zoneId
-                  ? "DNS records"
-                  : zoneList
-                    ? "Hosted zones"
-                    : (section?.label ?? "Route 53 Dashboard")}
+                {zoneForm
+                  ? "Hosted zones"
+                  : zoneId
+                    ? "DNS records"
+                    : zoneList
+                      ? "Hosted zones"
+                      : (section?.label ?? "Route 53 Dashboard")}
               </h2>
             }
           >
-            {zoneId ? (
+            {zoneForm ? (
+              <>
+                <p>
+                  Enter a domain name without a protocol or path. The name and
+                  zone type cannot be changed after creation.
+                </p>
+                <h3>Zone type</h3>
+                <p>
+                  Public zones represent internet-facing domains. Private zones
+                  require at least one associated VPC.
+                </p>
+                <h3>Tier and tags</h3>
+                <p>
+                  Tier is stored as metadata. Tags help you organize zones using
+                  unique keys and optional values.
+                </p>
+              </>
+            ) : zoneId ? (
               <>
                 <p>
                   Each record set has one name, type and TTL. Enter multiple
@@ -230,6 +247,17 @@ export function ConsoleShell({
                 <p>
                   Leave the name blank for the zone apex. End a fully qualified
                   name with a dot.
+                </p>
+                <h3>Record type and value</h3>
+                <p>
+                  Use A for IPv4, AAAA for IPv6, or CNAME for a single domain
+                  target. A CNAME cannot share its name with another record
+                  type.
+                </p>
+                <h3>TTL and routing</h3>
+                <p>
+                  TTL is the time in seconds a resolver may cache an answer.
+                  Simple routing returns the same set of values for every query.
                 </p>
                 <h3>Default records</h3>
                 <p>
@@ -248,7 +276,7 @@ export function ConsoleShell({
                 </p>
               </>
             ) : section ? (
-              <p>This service is unavailable in this workspace.</p>
+              <p>This section is coming soon.</p>
             ) : (
               <>
                 <p>
@@ -311,7 +339,7 @@ export function ConsoleShell({
         splitPanelSize={sizes[position]}
         onSplitPanelResize={({ detail }) => {
           setSizes((previous) => ({ ...previous, [position]: detail.size }));
-          savePanelPreference("panel-" + position, String(detail.size));
+          savePreference("panel-" + position, String(detail.size));
         }}
         splitPanelPreferences={{ position }}
         onSplitPanelPreferencesChange={({ detail }) => {
@@ -323,6 +351,7 @@ export function ConsoleShell({
         content={children}
       />
       <footer id="console-footer" className={styles.footer}>
+        <span>{disclaimer}</span>
         <Link href={`${consoleHome.href}#service-status`}>Service status</Link>
       </footer>
     </div>

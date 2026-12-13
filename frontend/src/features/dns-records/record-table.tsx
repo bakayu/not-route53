@@ -1,4 +1,5 @@
 "use client";
+import { InfoButton } from "@/components/info-button";
 import styles from "./record-table.module.css";
 import { NavButton } from "@/components/nav-button";
 
@@ -16,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { requestErrorMessage } from "@/features/auth/identity";
 import { useZoneUi } from "@/features/hosted-zones/zone-ui";
+import { RecordProtection } from "./record-protection";
 import { RecordDelete } from "./record-delete";
 import { RecordValues } from "./record-values";
 import {
@@ -51,7 +53,7 @@ const columns: TableProps.ColumnDefinition<DnsRecord>[] = [
   },
   {
     id: "differentiator",
-    width: 110,
+    width: 95,
     minWidth: 80,
     header: "Differentiator",
     cell: () => "—",
@@ -102,10 +104,10 @@ const columns: TableProps.ColumnDefinition<DnsRecord>[] = [
   },
   {
     id: "protection",
-    width: 140,
+    width: 155,
     minWidth: 80,
     header: "Record protection",
-    cell: (item) => (item.is_default ? "Default" : "Not protected"),
+    cell: () => <RecordProtection />,
   },
 ];
 
@@ -119,18 +121,20 @@ export function RecordTable({
   const query = useQuery({ ...recordsQuery(zoneId), retry: false });
   const { recordIds, setRecordIds, setEditingRecord, setPanelOpen } =
     useZoneUi();
-  const [deleting, setDeleting] = useState<string>();
-  const { pageSize, ...tablePreferences } = useTablePreferences(
+  const [deleting, setDeleting] = useState<DnsRecord[]>();
+  const { pageSize, searchMode, tablePreferences } = useTablePreferences(
     "dns-records-table",
     columns,
-    [10, 20, 50, 100],
-    "record sets",
+    [10, 30, 50, 100],
+    "items",
     clearSelection,
   );
   const [type, setType] = useState("");
   const [policy, setPolicy] = useState("");
   const [alias, setAlias] = useState("");
   const items = query.data?.items ?? [];
+  const fast =
+    searchMode === "Fast" || (searchMode === "Automatic" && items.length > 100);
   const filtered = items.filter(
     (item) =>
       (!type || item.record_type === type) &&
@@ -139,7 +143,20 @@ export function RecordTable({
   );
   const list = useCollection(filtered, {
     propertyFiltering: {
+      filteringOptions: fast ? [] : undefined,
       filteringProperties: [
+        {
+          key: "values",
+          propertyLabel: "Value",
+          groupValuesLabel: "Values",
+          operators: [":"],
+        },
+        {
+          key: "ttl",
+          propertyLabel: "TTL (seconds)",
+          groupValuesLabel: "TTLs",
+          operators: ["=", "!="],
+        },
         {
           key: "name",
           propertyLabel: "Record name",
@@ -173,7 +190,7 @@ export function RecordTable({
     setRecordIds,
   ]);
   const selected = selection.length === 1 ? selection[0] : undefined;
-  const deletingRecord = items.find(({ id }) => id === deleting);
+  const includesDefault = selection.some((item) => item.is_default);
 
   function clearSelection() {
     setRecordIds([]);
@@ -195,11 +212,13 @@ export function RecordTable({
         <Alert type="error">{requestErrorMessage(query.error)}</Alert>
       )}
       <Table
+        className={tablePreferences.wrapLines ? styles.wrap : undefined}
         {...list.collectionProps}
         items={list.items}
         columnDefinitions={columns}
         trackBy="id"
         loading={query.isPending}
+        skeleton={{ totalRows: 6 }}
         loadingText="Loading record sets"
         empty={query.isError ? undefined : list.collectionProps.empty}
         {...tablePreferences}
@@ -224,6 +243,14 @@ export function RecordTable({
         }}
         header={
           <Header
+            info={<InfoButton />}
+            description={
+              searchMode +
+              " mode is the current search behavior. " +
+              (fast
+                ? "Value suggestions are off."
+                : "Value suggestions are on.")
+            }
             variant="h2"
             counter={
               query.data
@@ -256,17 +283,17 @@ export function RecordTable({
                       Manage record protection
                     </Button>
                     <Button
-                      disabled={!selected || selected.is_default}
+                      disabled={!selection.length || includesDefault}
                       disabledReason={
-                        selection.length > 1
-                          ? "Select a single record to delete."
-                          : selected?.is_default
-                            ? "Default records cannot be deleted."
-                            : undefined
+                        includesDefault
+                          ? "Deselect default NS and SOA records to delete other records."
+                          : undefined
                       }
-                      onClick={() => setDeleting(selected?.id)}
+                      onClick={() => setDeleting(selection)}
                     >
-                      Delete record
+                      {selection.length > 1
+                        ? "Delete records"
+                        : "Delete record"}
                     </Button>
                     <NavButton
                       variant="primary"
@@ -285,6 +312,7 @@ export function RecordTable({
         filter={
           <div className={styles.filters}>
             <PropertyFilter
+              disabled={query.isPending}
               {...list.propertyFilterProps}
               filteringAriaLabel="Filter record sets"
               filteringPlaceholder="Filter records by property or value"
@@ -319,6 +347,7 @@ export function RecordTable({
               },
             ].map(({ label, options, value, set }) => (
               <Select
+                disabled={query.isPending}
                 key={label}
                 ariaLabel={label}
                 selectedOption={{ label: value || label, value }}
@@ -353,9 +382,10 @@ export function RecordTable({
           />
         }
       />
-      {deletingRecord && (
+      {deleting && (
         <RecordDelete
-          record={deletingRecord}
+          records={deleting}
+          zoneId={zoneId}
           onDismiss={() => setDeleting(undefined)}
         />
       )}

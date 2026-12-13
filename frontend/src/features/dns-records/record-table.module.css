@@ -16,3 +16,8 @@
   max-width: 648px;
   min-width: 0;
 }
+
+.wrap td {
+  --record-white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

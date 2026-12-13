@@ -1,7 +1,9 @@
 "use client";
 
 import Button from "@cloudscape-design/components/button";
-import ColumnLayout from "@cloudscape-design/components/column-layout";
+import styles from "./zone-form.module.css";
+import { InfoButton } from "@/components/info-button";
+import Alert from "@cloudscape-design/components/alert";
 import Container from "@cloudscape-design/components/container";
 import FormField from "@cloudscape-design/components/form-field";
 import Header from "@cloudscape-design/components/header";
@@ -34,13 +36,30 @@ export function VpcFields({
   }
 
   return (
-    <Container header={<Header variant="h2">VPC associations</Header>}>
-      <FormField errorText={error}>
+    <Container
+      header={
+        <Header
+          variant="h2"
+          info={<InfoButton />}
+          description="Choose a region and at least one VPC that can resolve records in this private hosted zone."
+        >
+          VPCs to associate with the hosted zone
+        </Header>
+      }
+    >
+      <FormField stretch errorText={error}>
         <SpaceBetween size="m">
+          <Alert>
+            Choose a Region first to see its available VPCs. A private hosted
+            zone needs at least one VPC. You can associate up to 10 distinct
+            VPCs.
+          </Alert>
           {catalog.isError && (
             <SpaceBetween direction="horizontal" size="xs">
               <span>{requestErrorMessage(catalog.error)}</span>
-              <Button onClick={() => void catalog.refetch()}>Retry</Button>
+              <Button formAction="none" onClick={() => void catalog.refetch()}>
+                Retry
+              </Button>
             </SpaceBetween>
           )}
           {rows.map((row) => {
@@ -57,8 +76,8 @@ export function VpcFields({
                 ),
               }));
             return (
-              <ColumnLayout columns={3} key={row.key}>
-                <FormField label="Region">
+              <div className={styles.association} key={row.key}>
+                <FormField stretch info={<InfoButton />} label="Region">
                   <Select
                     placeholder="Choose region"
                     options={regions}
@@ -74,9 +93,11 @@ export function VpcFields({
                     }
                   />
                 </FormField>
-                <FormField label="VPC ID">
+                <FormField stretch info={<InfoButton />} label="VPC ID">
                   <Select
+                    filteringType="auto"
                     placeholder="Choose VPC"
+                    empty="No matching VPCs"
                     options={options}
                     selectedOption={
                       options.find(({ value }) => value === row.id) ?? null
@@ -92,7 +113,8 @@ export function VpcFields({
                 </FormField>
                 <div>
                   <Button
-                    disabled={disabled}
+                    formAction="none"
+                    disabled={disabled || rows.length === 1}
                     onClick={() =>
                       onChange(rows.filter(({ key }) => key !== row.key))
                     }
@@ -100,11 +122,12 @@ export function VpcFields({
                     Remove VPC
                   </Button>
                 </div>
-              </ColumnLayout>
+              </div>
             );
           })}
           <div>
             <Button
+              formAction="none"
               disabled={disabled || rows.length >= 10}
               onClick={() =>
                 onChange([

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { UnavailableSection } from "../unavailable-section";
+import { ComingSoonSection } from "../coming-soon-section";
 import { sections } from "../sections";
 
 export const dynamicParams = false;
@@ -25,5 +25,5 @@ export default async function SectionPage({
     notFound();
   }
 
-  return <UnavailableSection title={entry.label} />;
+  return <ComingSoonSection title={entry.label} />;
 }
