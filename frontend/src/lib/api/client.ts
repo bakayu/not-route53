@@ -34,12 +34,31 @@ export class ApiError extends Error {
 
 const fetchClient = createFetchClient<paths>({
   credentials: "same-origin",
+  fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (
+      !["/api/auth/me", "/api/auth/login", "/api/auth/register"].includes(path)
+    ) {
+      return fetch(request);
+    }
+    return fetch(request, {
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
+    });
+  },
 });
 
 fetchClient.use({
   onError({ error, request }) {
     if (request.signal.aborted) {
       return;
+    }
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      return new ApiError(
+        "AUTH_TIMEOUT",
+        request.method === "GET"
+          ? "Session check timed out. Check your connection and retry."
+          : "The request timed out. Reload to check whether you signed in.",
+      );
     }
     if (error instanceof Error) {
       return new ApiError("NETWORK_ERROR", "Could not reach the API.");

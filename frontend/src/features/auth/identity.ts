@@ -14,6 +14,7 @@ export function useIdentity() {
   return useQuery({
     queryKey: identityKey,
     retry: false,
+    networkMode: "always",
     async queryFn(context) {
       try {
         return await identityQuery.queryFn(context);

@@ -44,6 +44,7 @@ export function LoginForm({
     registration ? "/api/auth/register" : "/api/auth/login",
     {
       gcTime: 0,
+      networkMode: "always",
       async onSuccess(user) {
         await client.cancelQueries({ queryKey: identityKey });
         client.setQueryData(identityKey, user);
@@ -67,7 +68,10 @@ export function LoginForm({
   const passwordValid = length >= 8 && length <= 128;
   const matches = !registration || password === confirmation;
   const pending =
-    identity.isPending || auth.isPending || Boolean(identity.data);
+    identity.isPending ||
+    identity.isError ||
+    auth.isPending ||
+    Boolean(identity.data);
   const alternatePath = registration ? "/login" : "/register";
 
   return (
@@ -97,6 +101,25 @@ export function LoginForm({
               }}
             >
               <SpaceBetween size="l">
+                {identity.isPending && (
+                  <div role="status">Checking session</div>
+                )}
+                {identity.isError && (
+                  <Alert
+                    type="error"
+                    action={
+                      <Button
+                        formAction="none"
+                        loading={identity.isFetching}
+                        onClick={() => void identity.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    }
+                  >
+                    {requestErrorMessage(identity.error)}
+                  </Alert>
+                )}
                 {auth.isError && (
                   <Alert type="error">{requestErrorMessage(auth.error)}</Alert>
                 )}
@@ -174,7 +197,8 @@ export function LoginForm({
                   style={submitStyle}
                   fullWidth
                   formAction="submit"
-                  loading={pending}
+                  disabled={pending}
+                  loading={auth.isPending}
                 >
                   {registration ? "Create account" : "Sign in"}
                 </Button>
