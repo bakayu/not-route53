@@ -1,0 +1,13 @@
+; Relative owner names use the selected hosted zone.
+$TTL 300
+@ IN MX 10 mail
+www IN A 192.0.2.10
+    IN A 192.0.2.11
+www IN AAAA 2001:db8::10
+mail IN A 192.0.2.20
+alias IN CNAME www
+@ IN TXT ("reviewer" " fixture")
+ptr IN PTR www
+_sip._tcp IN SRV 10 5 5060 www
+@ IN CAA 0 issue "ca.example"
+delegated IN NS ns.example.

@@ -325,3 +325,85 @@ def test_bulk_delete_is_scoped_and_atomic(
         assert deleted.json() == {"deleted_count": 2}
         assert owner.get(zone).json()["record_count"] == 2
         assert other.get(foreign).json()["total"] == 3
+
+
+def test_zone_transfer_round_trip(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    path = database(tmp_path, monkeypatch)
+    fixture = Path(__file__).resolve().parents[2] / "examples" / "import.example.zone"
+    with TestClient(create_app(path)) as client:
+        zone = new_zone(client, "transfer-owner", "import.example")
+        preview_url = f"{zone}/import/preview"
+        commit_url = f"{zone}/import"
+        request = {"format": "bind", "text": fixture.read_text()}
+        other = client.post(
+            ZONES,
+            headers=ORIGIN,
+            json={"name": "another.example", "zone_type": "public"},
+        )
+        assert other.status_code == 201
+        other_name = f"{ZONES}/{other.json()['id']}"
+        portable = client.post(
+            f"{other_name}/import/preview", headers=ORIGIN, json=request
+        )
+        assert portable.status_code == 200, portable.text
+        assert any(
+            item["name"] == "www.another.example."
+            for item in portable.json()["records"]
+        )
+        before = client.get(f"{zone}/records").json()
+        preview = client.post(preview_url, headers=ORIGIN, json=request)
+        assert preview.status_code == 200, preview.text
+        assert len(preview.json()["records"]) == 10
+        assert client.get(f"{zone}/records").json() == before
+        imported = client.post(commit_url, headers=ORIGIN, json=request)
+        assert imported.status_code == 201, imported.text
+        # The previously clean preview cannot authorize a second commit.
+        assert client.post(commit_url, headers=ORIGIN, json=request).status_code == 409
+        full = client.get(f"{zone}/records").json()
+        assert full["total"] == before["total"] + 10
+
+        for invalid in (
+            "$INCLUDE /etc/passwd",
+            "$GENERATE 1-10000000 host$ 300 A 192.0.2.1",
+            "$TTL 300\noutside.example. A 192.0.2.1",
+            "$TTL 300\nx DNAME other.example.",
+            "$TTL 300\nx A 192.0.2.1\nx CNAME www",
+            "$TTL 300\nx CNAME www\nx CNAME mail",
+            "$TTL 300\nx A 192.0.2.1\ny A 999.0.0.1",
+        ):
+            failed = client.post(commit_url, headers=ORIGIN, json={"text": invalid})
+            assert failed.status_code in (409, 422), failed.text
+            assert client.get(f"{zone}/records").json() == full
+
+        conflict = client.post(
+            commit_url,
+            headers=ORIGIN,
+            json={"text": "$TTL 300\nunwritten A 192.0.2.1\nwww A 192.0.2.2"},
+        )
+        assert conflict.status_code == 409
+        assert client.get(f"{zone}/records").json() == full
+
+        bind = client.get(f"{zone}/export?format=bind")
+        exported_json = client.get(f"{zone}/export?format=json")
+        assert bind.status_code == exported_json.status_code == 200
+        assert (
+            bind.headers["content-disposition"]
+            == 'attachment; filename="import.example.zone"'
+        )
+        assert set(exported_json.json()) == {"origin", "records"}
+        assert all(
+            set(item) == {"name", "record_type", "ttl", "values"}
+            for item in exported_json.json()["records"]
+        )
+        assert client.post("/api/auth/logout", headers=ORIGIN).status_code == 204
+        assert client.get(f"{zone}/export?format=bind").status_code == 401
+        second = new_zone(client, "transfer-other", "import.example")
+        assert client.get(f"{zone}/export?format=json").status_code == 404
+        for url in (preview_url, commit_url):
+            assert client.post(url, headers=ORIGIN, json=request).status_code == 404
+        round_trip = client.post(
+            f"{second}/import", headers=ORIGIN, json={"text": bind.text}
+        )
+        assert round_trip.status_code == 201, round_trip.text
+        assert round_trip.json()["skipped_defaults"] == ["NS", "SOA"]
+        assert client.get(f"{second}/export?format=json").json() == exported_json.json()

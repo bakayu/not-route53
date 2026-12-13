@@ -1,3 +1,11 @@
+:root {
+  --link-highlight: #315eff;
+}
+
 body {
   margin: 0;
+}
+
+a:any-link:is(:hover, :focus-visible) {
+  color: var(--link-highlight);
 }

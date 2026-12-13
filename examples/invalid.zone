@@ -1,0 +1,4 @@
+; This entire import should fail.
+$TTL 300
+valid IN A 192.0.2.30
+invalid IN A 999.0.0.1

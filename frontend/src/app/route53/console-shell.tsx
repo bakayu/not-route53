@@ -59,9 +59,12 @@ export function ConsoleShell({
   const zonePage =
     pathname === zonesPath || pathname.startsWith(`${zonesPath}/`);
   const zoneList = pathname === zonesPath;
+  const importPage = zonePage && pathname.endsWith("/records/import");
   const formPage =
-    zonePage && (pathname.endsWith("/create") || pathname.endsWith("/edit"));
-  const zoneForm = formPage && !pathname.endsWith("/records/create");
+    zonePage &&
+    (pathname.endsWith("/create") || pathname.endsWith("/edit") || importPage);
+  const zoneForm =
+    formPage && !importPage && !pathname.endsWith("/records/create");
   const recordZoneId = pathname.startsWith(`${zonesPath}/`)
     ? pathname.slice(zonesPath.length + 1).split("/")
     : [];
@@ -136,6 +139,8 @@ export function ConsoleShell({
         text: zoneId ? "Create record" : "Create hosted zone",
         href: pathname,
       });
+    if (importPage)
+      breadcrumbs.push({ text: "Import zone file", href: pathname });
     if (pathname.endsWith("/edit"))
       breadcrumbs.push({ text: "Edit hosted zone", href: pathname });
     if (selected)
@@ -190,17 +195,30 @@ export function ConsoleShell({
             }
             header={
               <h2>
-                {zoneForm
-                  ? "Hosted zones"
-                  : zoneId
-                    ? "DNS records"
-                    : zoneList
-                      ? "Hosted zones"
-                      : (section?.label ?? "Route 53 Dashboard")}
+                {importPage
+                  ? "Import zone file"
+                  : zoneForm
+                    ? "Hosted zones"
+                    : zoneId
+                      ? "DNS records"
+                      : zoneList
+                        ? "Hosted zones"
+                        : (section?.label ?? "Route 53 Dashboard")}
               </h2>
             }
           >
-            {zoneForm ? (
+            {importPage ? (
+              <>
+                <p>
+                  Browse for a BIND file or paste its contents. The preview
+                  checks the file as you edit.
+                </p>
+                <p>
+                  Relative names use the selected zone. Default apex NS and SOA
+                  records are skipped, and a conflict blocks the entire import.
+                </p>
+              </>
+            ) : zoneForm ? (
               <>
                 <p>
                   Enter a domain name without a protocol or path. The name and

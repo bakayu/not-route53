@@ -99,7 +99,7 @@
 }
 
 .console [aria-label="Breadcrumbs"] a:is(:hover, :focus-visible) {
-  color: #315eff !important;
+  color: var(--link-highlight) !important;
 }
 
 .console [aria-label="Breadcrumbs"] svg[aria-hidden="true"] path {

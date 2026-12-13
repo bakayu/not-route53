@@ -21,3 +21,9 @@ Use **Reset workspace** in the account menu to restore sample data. Reset keeps 
 - **Bulk changes:** Create several records together or delete a selection. The whole operation succeeds or rolls back.
 
 The app stores DNS data for the demo. It does not serve DNS traffic, provision VPCs, or call AWS. Health checks and other unfinished sections are marked Coming soon. Bulk requests also have a 4 KiB body limit, so split large batches into smaller requests.
+
+## Import and Export a Zone
+
+Open a hosted zone, then choose **Import zone file** in its Records tab. Load the [sample BIND file](https://github.com/bakayu/not-route53/blob/master/examples/import.example.zone) or paste its contents. The sample uses relative names and works with any zone that has no conflicting records. The preview validates automatically as you edit. Review the normalized records, then choose **Import**.
+
+Imports accept up to 32,768 characters. The preview reports skipped default apex NS and SOA records. A conflict with any other existing record set rejects the whole import. Use **Export zone** to download the current zone, including the defaults, as JSON or BIND. JSON is available for export only.

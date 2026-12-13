@@ -5,6 +5,7 @@ import { NavButton } from "@/components/nav-button";
 
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import Alert from "@cloudscape-design/components/alert";
+import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import Button from "@cloudscape-design/components/button";
 import { useTablePreferences } from "@/components/table-preferences";
 import Header from "@cloudscape-design/components/header";
@@ -18,7 +19,12 @@ import { useZoneUi } from "@/features/hosted-zones/zone-ui";
 import { recordColumns } from "./record-columns";
 import { RecordFilters } from "./record-filters";
 import { RecordDelete } from "./record-delete";
-import { createRecordPath, recordsQuery, type DnsRecord } from "./records";
+import {
+  createRecordPath,
+  importRecordsPath,
+  recordsQuery,
+  type DnsRecord,
+} from "./records";
 
 export function RecordTable({
   zoneId,
@@ -206,6 +212,25 @@ export function RecordTable({
                         ? "Delete records"
                         : "Delete record"}
                     </Button>
+                    <NavButton href={importRecordsPath(zoneId)}>
+                      Import zone file
+                    </NavButton>
+                    <ButtonDropdown
+                      items={[
+                        {
+                          id: "json",
+                          text: "JSON",
+                          href: `/api/hosted-zones/${encodeURIComponent(zoneId)}/export?format=json`,
+                        },
+                        {
+                          id: "bind",
+                          text: "BIND",
+                          href: `/api/hosted-zones/${encodeURIComponent(zoneId)}/export?format=bind`,
+                        },
+                      ]}
+                    >
+                      Export zone
+                    </ButtonDropdown>
                     <NavButton
                       variant="primary"
                       href={createRecordPath(zoneId)}
