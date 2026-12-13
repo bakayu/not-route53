@@ -4,8 +4,8 @@
   gap: 3px;
   border-radius: 2px;
   padding-inline: 2px;
-  background: #f3f2f1;
-  color: #68645d;
+  background: var(--console-badge, #f3f2f1);
+  color: var(--console-secondary, #68645d);
   font-size: 12px;
   white-space: nowrap;
 }

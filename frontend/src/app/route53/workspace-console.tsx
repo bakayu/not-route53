@@ -20,7 +20,6 @@ import { ZoneUiProvider } from "@/features/hosted-zones/zone-ui";
 import { zonesPath } from "@/features/hosted-zones/zones";
 import type { components } from "@/lib/api/generated";
 
-import { applyConsoleTheme } from "./console-theme";
 import { ConsoleShell } from "./console-shell";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 
@@ -53,7 +52,6 @@ export function WorkspaceConsole({
       }),
   );
 
-  useEffect(applyConsoleTheme, []);
   useEffect(() => () => workspaceClient.clear(), [workspaceClient]);
 
   async function clearSession() {

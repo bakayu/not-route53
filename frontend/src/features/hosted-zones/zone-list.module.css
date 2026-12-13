@@ -1,5 +1,5 @@
 .name,
 .name:visited {
-  color: #211f1c;
+  color: var(--console-text, #211f1c);
   text-underline-offset: 3px;
 }

@@ -27,3 +27,9 @@ The app stores DNS data for the demo. It does not serve DNS traffic, provision V
 Open a hosted zone, then choose **Import zone file** in its Records tab. Load the [sample BIND file](https://github.com/bakayu/not-route53/blob/master/examples/import.example.zone) or paste its contents. The sample uses relative names and works with any zone that has no conflicting records. The preview validates automatically as you edit. Review the normalized records, then choose **Import**.
 
 Imports accept up to 32,768 characters. The preview reports skipped default apex NS and SOA records. A conflict with any other existing record set rejects the whole import. Use **Export zone** to download the current zone, including the defaults, as JSON or BIND. JSON is available for export only.
+
+## Console Settings
+
+Open **Settings** in the console header to switch between light and dark mode. Your browser remembers the selection.
+
+Press `Alt+S` to focus global search, `/` to focus the current table filter, `?` to view keyboard shortcuts, or `Escape` to close help or the details panel. While editing text, use the field's own keyboard controls.

@@ -5,6 +5,7 @@ import { disclaimer } from "@/components/branding";
 import { readPreference, savePreference } from "@/lib/preferences";
 import { useQuery } from "@tanstack/react-query";
 import HelpPanel from "@cloudscape-design/components/help-panel";
+import { useConsoleSettings } from "./console-settings";
 import { ConsoleHeader, type AccountActions } from "./console-header";
 import { recordsQuery } from "@/features/dns-records/records";
 import BreadcrumbGroup from "@cloudscape-design/components/breadcrumb-group";
@@ -111,6 +112,7 @@ export function ConsoleShell({
     setPosition(next);
     savePreference("hosted-zone-panel", next);
   }
+  const settings = useConsoleSettings();
   const messages: FlashbarProps.MessageDefinition[] = notices.map(
     ({ id, content }) => ({
       id,
@@ -156,8 +158,12 @@ export function ConsoleShell({
   const columns = position === "bottom" ? 3 : 2;
 
   return (
-    <div className={styles.console}>
+    <div className={styles.console} data-details-position={position}>
+      {settings.dialog}
       <ConsoleHeader
+        dark={settings.dark}
+        toggleTheme={settings.toggleTheme}
+        showShortcuts={settings.showShortcuts}
         {...account}
         position={position}
         changePosition={changePosition}

@@ -4,6 +4,7 @@ import CollectionPreferences, {
   type CollectionPreferencesProps,
 } from "@cloudscape-design/components/collection-preferences";
 import { useState } from "react";
+import { readPreference, savePreference } from "@/lib/preferences";
 
 const modes = [
   {
@@ -42,11 +43,13 @@ export function useTablePreferences(
   >(() => {
     const defaults = {
       pageSize: 10,
+      wrapLines: false,
+      stripedRows: false,
       custom: "Automatic" as const,
       contentDisplay: options.map(({ id }) => ({ id, visible: true })),
     };
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+      const saved: unknown = JSON.parse(readPreference(key) ?? "null");
       if (
         !saved ||
         typeof saved !== "object" ||
@@ -55,9 +58,7 @@ export function useTablePreferences(
         (!sizes.includes(saved.pageSize) && !(records && saved.pageSize === 20))
       ) {
         if (records) {
-          const previous = Number(
-            localStorage.getItem("dns-records-page-size"),
-          );
+          const previous = Number(readPreference("dns-records-page-size"));
           if (sizes.includes(previous)) defaults.pageSize = previous;
         }
         return defaults;
@@ -156,11 +157,7 @@ export function useTablePreferences(
           onConfirm={({ detail }) => {
             clear();
             setPreferences(detail);
-            try {
-              localStorage.setItem(key, JSON.stringify(detail));
-            } catch {
-              /* Preferences remain in memory. */
-            }
+            savePreference(key, JSON.stringify(detail));
           }}
         />
       ),
