@@ -3,8 +3,8 @@ from uuid import uuid4
 import dns.name
 from sqlmodel import Session
 
+from app.dns_types import RecordType
 from app.models.dns_record import DnsRecordSet
-from app.schemas.dns_records import RecordType
 from app.services.dns_validation import record_name, record_values
 
 EXAMPLE_RECORDS: tuple[tuple[str, RecordType, str], ...] = (

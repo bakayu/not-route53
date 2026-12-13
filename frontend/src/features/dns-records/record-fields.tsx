@@ -1,3 +1,8 @@
+import {
+  parseDraft,
+  type RecordDraft,
+  type StoredRecordType,
+} from "./record-draft";
 import styles from "./record-form.module.css";
 import { InfoButton } from "@/components/info-button";
 import ColumnLayout from "@cloudscape-design/components/column-layout";
@@ -40,43 +45,6 @@ function isRecordType(value: string | undefined): value is RecordType {
   return value !== undefined && Object.hasOwn(recordTypes, value);
 }
 
-export type RecordDraft = {
-  name: string;
-  type: RecordType;
-  ttl: string;
-  values: string;
-};
-export function parseDraft(
-  { name, values, ttl, type }: RecordDraft,
-  soa: boolean,
-) {
-  const lines = values
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const ttlValue = Number(ttl);
-  const ttlValid = /^\d+$/.test(ttl) && ttlValue <= 2147483647;
-  const nameValid = name.length <= 254;
-  const valuesValid =
-    lines.length > 0 &&
-    lines.length <= 50 &&
-    lines.every((line) => line.length <= 1024) &&
-    ((!soa && type !== "CNAME") || lines.length === 1);
-
-  return {
-    valid: ttlValid && nameValid && valuesValid,
-    ttlValid,
-    nameValid,
-    valuesValid,
-    body: {
-      name: name.trim(),
-      record_type: type,
-      ttl: ttlValue,
-      values: lines,
-    },
-  };
-}
-
 export function RecordFields({
   draft,
   record,
@@ -84,22 +52,26 @@ export function RecordFields({
   guided,
   pending,
   submitted,
+  serverErrors,
   onChange,
 }: {
-  draft: RecordDraft;
+  draft: RecordDraft<StoredRecordType>;
   record?: DnsRecord;
   zoneName?: string;
   guided: boolean;
   pending: boolean;
   submitted: boolean;
+  serverErrors?: Partial<
+    Record<"name" | "record_type" | "ttl" | "values", string>
+  >;
   onChange: (patch: Partial<RecordDraft>) => void;
 }) {
   const { name, type, ttl, values } = draft;
   const [warning, setWarning] = useState(true);
   const [policy, setPolicy] = useState<SelectProps.Option>(policyOptions[0]);
   const [target, setTarget] = useState<SelectProps.Option>(literalTarget);
-  const soa = record?.record_type === "SOA";
-  const { ttlValid, nameValid, valuesValid } = parseDraft(draft, soa);
+  const soa = type === "SOA";
+  const { ttlValid, nameValid, valuesValid } = parseDraft(draft);
   const example = soa
     ? "ns.example.net. admin.example.net. 1 7200 900 1209600 86400"
     : recordTypes[type][1];
@@ -139,9 +111,10 @@ export function RecordFields({
               }
               constraintText="Keep blank to create a record for the root domain. End a full name with a dot."
               errorText={
-                submitted && !nameValid
+                serverErrors?.name ??
+                (submitted && !nameValid
                   ? "Use up to 254 characters."
-                  : undefined
+                  : undefined)
               }
             >
               <div className={styles.name}>
@@ -166,6 +139,7 @@ export function RecordFields({
             info={guided ? undefined : <InfoButton />}
             stretch
             label="Record type"
+            errorText={serverErrors?.record_type}
             description={
               guided
                 ? "Choose the type of DNS record that determines the format of the value."
@@ -233,13 +207,14 @@ export function RecordFields({
             : "Enter multiple values on separate lines."
         }
         errorText={
-          submitted && !valuesValid
+          serverErrors?.values ??
+          (submitted && !valuesValid
             ? soa
               ? "Enter one SOA value."
               : type === "CNAME"
                 ? "Enter one CNAME target."
                 : "Enter 1–50 values of up to 1024 characters each."
-            : undefined
+            : undefined)
         }
       >
         <Textarea
@@ -264,9 +239,10 @@ export function RecordFields({
           }
           constraintText="Recommended values: 60 to 172800 (two days)"
           errorText={
-            submitted && !ttlValid
+            serverErrors?.ttl ??
+            (submitted && !ttlValid
               ? "Enter a whole number from 0 to 2147483647."
-              : undefined
+              : undefined)
           }
         >
           <div className={styles.ttl}>

@@ -6,110 +6,19 @@ import { NavButton } from "@/components/nav-button";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import Alert from "@cloudscape-design/components/alert";
 import Button from "@cloudscape-design/components/button";
-import Select from "@cloudscape-design/components/select";
 import { useTablePreferences } from "@/components/table-preferences";
 import Header from "@cloudscape-design/components/header";
 import Pagination from "@cloudscape-design/components/pagination";
-import PropertyFilter from "@cloudscape-design/components/property-filter";
 import SpaceBetween from "@cloudscape-design/components/space-between";
-import Table, { type TableProps } from "@cloudscape-design/components/table";
+import Table from "@cloudscape-design/components/table";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { requestErrorMessage } from "@/features/auth/identity";
+import { requestErrorMessage } from "@/lib/api/client";
 import { useZoneUi } from "@/features/hosted-zones/zone-ui";
-import { RecordProtection } from "./record-protection";
+import { recordColumns } from "./record-columns";
+import { RecordFilters } from "./record-filters";
 import { RecordDelete } from "./record-delete";
-import { RecordValues } from "./record-values";
-import {
-  createRecordPath,
-  recordTypes,
-  recordsQuery,
-  type DnsRecord,
-} from "./records";
-
-const columns: TableProps.ColumnDefinition<DnsRecord>[] = [
-  {
-    id: "name",
-    width: 170,
-    minWidth: 80,
-    header: "Record name",
-    cell: (item) => item.name,
-    sortingField: "name",
-  },
-  {
-    id: "kind",
-    width: 90,
-    minWidth: 80,
-    header: "Type",
-    cell: (item) => item.record_type,
-    sortingField: "record_type",
-  },
-  {
-    id: "policy",
-    width: 120,
-    minWidth: 80,
-    header: "Routing policy",
-    cell: () => "Simple",
-  },
-  {
-    id: "differentiator",
-    width: 95,
-    minWidth: 80,
-    header: "Differentiator",
-    cell: () => "—",
-  },
-  {
-    id: "alias",
-    width: 110,
-    minWidth: 80,
-    header: "Alias",
-    cell: (item) => (item.alias ? "Yes" : "No"),
-  },
-  {
-    id: "value",
-    width: 240,
-    minWidth: 80,
-    header: "Value/Route traffic to",
-    cell: (item) => <RecordValues values={item.values} />,
-  },
-  {
-    id: "ttl",
-    width: 110,
-    minWidth: 80,
-    header: "TTL (seconds)",
-    cell: (item) => item.ttl.toLocaleString("en-US"),
-    sortingField: "ttl",
-  },
-  {
-    id: "health",
-    width: 120,
-    minWidth: 80,
-    header: "Health check ID",
-    cell: () => "—",
-  },
-  {
-    id: "evaluate",
-    width: 115,
-    minWidth: 80,
-    header: "Evaluate target health",
-    cell: () => "—",
-  },
-  {
-    id: "id",
-    width: 115,
-    minWidth: 80,
-    header: "Record ID",
-    cell: (item) => item.id,
-    sortingField: "id",
-  },
-  {
-    id: "protection",
-    width: 155,
-    minWidth: 80,
-    header: "Record protection",
-    cell: () => <RecordProtection />,
-  },
-];
+import { createRecordPath, recordsQuery, type DnsRecord } from "./records";
 
 export function RecordTable({
   zoneId,
@@ -124,14 +33,16 @@ export function RecordTable({
   const [deleting, setDeleting] = useState<DnsRecord[]>();
   const { pageSize, searchMode, tablePreferences } = useTablePreferences(
     "dns-records-table",
-    columns,
+    recordColumns,
     [10, 30, 50, 100],
     "items",
     clearSelection,
   );
-  const [type, setType] = useState("");
-  const [policy, setPolicy] = useState("");
-  const [alias, setAlias] = useState("");
+  const [{ type, policy, alias }, setFilters] = useState({
+    type: "",
+    policy: "",
+    alias: "",
+  });
   const items = query.data?.items ?? [];
   const fast =
     searchMode === "Fast" || (searchMode === "Automatic" && items.length > 100);
@@ -215,7 +126,7 @@ export function RecordTable({
         className={tablePreferences.wrapLines ? styles.wrap : undefined}
         {...list.collectionProps}
         items={list.items}
-        columnDefinitions={columns}
+        columnDefinitions={recordColumns}
         trackBy="id"
         loading={query.isPending}
         skeleton={{ totalRows: 6 }}
@@ -310,62 +221,24 @@ export function RecordTable({
           </Header>
         }
         filter={
-          <div className={styles.filters}>
-            <PropertyFilter
-              disabled={query.isPending}
-              {...list.propertyFilterProps}
-              filteringAriaLabel="Filter record sets"
-              filteringPlaceholder="Filter records by property or value"
-              i18nStrings={{
-                clearFiltersText: "Clear filters",
-                removeTokenButtonAriaLabel: ({ value }) =>
-                  `Remove filter ${value}`,
-              }}
-              onChange={(event) => {
+          <RecordFilters
+            disabled={query.isPending}
+            propertyFilter={{
+              ...list.propertyFilterProps,
+              onChange: (event) => {
                 clearSelection();
                 list.propertyFilterProps.onChange(event);
-              }}
-            />
-            {[
-              {
-                label: "Type",
-                options: [...Object.keys(recordTypes), "SOA"],
-                value: type,
-                set: setType,
               },
-              {
-                label: "Routing policy",
-                options: ["Simple"],
-                value: policy,
-                set: setPolicy,
-              },
-              {
-                label: "Alias",
-                options: ["No", "Yes"],
-                value: alias,
-                set: setAlias,
-              },
-            ].map(({ label, options, value, set }) => (
-              <Select
-                disabled={query.isPending}
-                key={label}
-                ariaLabel={label}
-                selectedOption={{ label: value || label, value }}
-                options={[
-                  { label: "All", value: "" },
-                  ...options.map((option) => ({
-                    label: option,
-                    value: option,
-                  })),
-                ]}
-                onChange={({ detail }) => {
-                  clearSelection();
-                  set(detail.selectedOption.value ?? "");
-                  list.actions.setCurrentPage(1);
-                }}
-              />
-            ))}
-          </div>
+            }}
+            type={type}
+            policy={policy}
+            alias={alias}
+            onChange={(field, value) => {
+              clearSelection();
+              setFilters((previous) => ({ ...previous, [field]: value }));
+              list.actions.setCurrentPage(1);
+            }}
+          />
         }
         pagination={
           <Pagination

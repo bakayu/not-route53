@@ -27,6 +27,23 @@ class ErrorResponse(BaseModel):
     error: ErrorBody
 
 
+type ErrorResponses = dict[int | str, dict[str, str | type[ErrorResponse]]]
+
+UNAUTHORIZED: ErrorResponses = {
+    401: {"model": ErrorResponse, "description": "Session required"}
+}
+WRITE_ERRORS: ErrorResponses = {
+    403: {"model": ErrorResponse, "description": "Origin forbidden"},
+    413: {"model": ErrorResponse, "description": "Request too large"},
+}
+VALIDATION_ERROR: ErrorResponses = {
+    422: {"model": ErrorResponse, "description": "Invalid request body"}
+}
+LIMIT_ERROR: ErrorResponses = {
+    429: {"model": ErrorResponse, "description": "Demo limit reached"}
+}
+
+
 def error_response(
     status: int,
     code: str,

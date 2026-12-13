@@ -9,8 +9,7 @@ import FormField from "@cloudscape-design/components/form-field";
 import Header from "@cloudscape-design/components/header";
 import Select from "@cloudscape-design/components/select";
 import SpaceBetween from "@cloudscape-design/components/space-between";
-import { api } from "@/lib/api/client";
-import { requestErrorMessage } from "@/features/auth/identity";
+import { api, requestErrorMessage } from "@/lib/api/client";
 
 export type VpcRow = { key: number; region: string; id: string };
 

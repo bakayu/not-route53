@@ -5,8 +5,7 @@ import Button from "@cloudscape-design/components/button";
 import Modal from "@cloudscape-design/components/modal";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import { useQueryClient } from "@tanstack/react-query";
-import { requestErrorMessage } from "@/features/auth/identity";
-import { api } from "@/lib/api/client";
+import { api, requestErrorMessage } from "@/lib/api/client";
 import { useZoneUi } from "./zone-ui";
 import { zoneName, zoneQuery, zonesQuery, type Zone } from "./zones";
 

@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import styles from "./zone-list.module.css";
 import { useEffect, useState } from "react";
-import { requestErrorMessage } from "@/features/auth/identity";
+import { requestErrorMessage } from "@/lib/api/client";
 import { ZoneDelete } from "./zone-delete";
 import { useZoneUi } from "./zone-ui";
 import {

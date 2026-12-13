@@ -1,6 +1,5 @@
 from hashlib import sha256
 
-from sqlalchemy import text
 from sqlmodel import Session
 
 from app.models.workspace import DemoSession, User, Workspace
@@ -26,7 +25,3 @@ def require_session(
     if current is None:
         raise SessionRequired
     return current
-
-
-def begin_write(db: Session) -> None:
-    db.connection().execute(text("BEGIN IMMEDIATE"))

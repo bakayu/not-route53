@@ -9,6 +9,7 @@ from argon2.exceptions import VerifyMismatchError
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
+from app.database import write_transaction
 from app.models.workspace import DemoSession, User, Workspace
 from app.repositories.workspaces import (
     account_count,
@@ -19,7 +20,6 @@ from app.repositories.workspaces import (
 from app.schemas.auth import Identity, ResetResult
 from app.services.hosted_zones import reset_zones, seed_zones
 from app.services.session_access import (
-    begin_write,
     find_current_session,
     require_session,
 )
@@ -104,8 +104,7 @@ def register(
     db: Session, browser_token: str | None, username: str, password: str
 ) -> tuple[Identity, str]:
     password_hash = _hash_password(password)
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         if account_count(db) >= ACCOUNT_LIMIT:
             raise DemoLimitReached
         now = int(time())
@@ -145,8 +144,7 @@ def login(
     if not _password_matches(password_hash, password) or user_id is None:
         raise InvalidCredentials
 
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         account = find_account(db, username)
         if (
             account is None
@@ -163,16 +161,14 @@ def current_identity(db: Session, token: str | None) -> Identity:
 
 
 def logout(db: Session, token: str | None) -> None:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         existing = find_current_session(db, token, int(time()))
         if existing is not None:
             db.delete(existing[2])
 
 
 def reset_workspace(db: Session, token: str | None) -> ResetResult:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
         if (
@@ -185,8 +181,7 @@ def reset_workspace(db: Session, token: str | None) -> ResetResult:
 
 
 def delete_account(db: Session, token: str | None, password: str) -> None:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         user, _, _ = require_session(db, token, int(time()))
         if not _password_matches(user.password_hash, password):
             raise IncorrectCurrentPassword

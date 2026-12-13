@@ -11,7 +11,6 @@ import Skeleton from "@cloudscape-design/components/skeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { requestErrorMessage } from "@/features/auth/identity";
 import {
   zoneName,
   zonePath,
@@ -19,9 +18,9 @@ import {
   zonesPath,
 } from "@/features/hosted-zones/zones";
 import { useZoneUi } from "@/features/hosted-zones/zone-ui";
-import { api, ApiError } from "@/lib/api/client";
-import { RecordForm, type CreateBody } from "./record-form";
-import type { RecordDraft } from "./record-fields";
+import { api, ApiError, requestErrorMessage } from "@/lib/api/client";
+import { RecordQuickCreate } from "./record-quick-create";
+import type { CreateBody, RecordDraft } from "./record-draft";
 import { RecordWizard } from "./record-wizard";
 import { RecordTable } from "./record-table";
 import { recordQuery, refreshRecords, type DnsRecord } from "./records";
@@ -92,12 +91,14 @@ export function RecordCreate({ zoneId }: { zoneId: string }) {
   const shared = {
     zoneName: zoneName(query.data.name),
     initial: drafts,
-    onBatch: (body: CreateBody[]) => batch.mutate({ params, body }),
+    onCreate: (items: CreateBody[]) => {
+      if (items.length === 1) create.mutate({ params, body: items[0] });
+      else batch.mutate({ params, body: items });
+    },
     pending: create.isPending || batch.isPending,
     error: create.error ?? batch.error,
     clearError,
     onCancel: leave,
-    onSubmit: (body: CreateBody) => create.mutate({ params, body }),
     onSwitch: (value: RecordDraft[]) => {
       setDrafts(value);
       savePreference(modeKey, guided ? "quick" : "wizard");
@@ -127,7 +128,7 @@ export function RecordCreate({ zoneId }: { zoneId: string }) {
         Create record
       </Header>
 
-      <RecordForm {...shared} />
+      <RecordQuickCreate {...shared} />
 
       {existing}
     </SpaceBetween>

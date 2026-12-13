@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from sqlite3 import Connection, OperationalError
 
@@ -37,3 +38,19 @@ def create_database_engine(path: Path | None = None) -> Engine:
 def get_session(request: Request) -> Iterator[Session]:
     with Session(request.app.state.engine) as session:
         yield session
+
+
+@contextmanager
+def read_transaction(db: Session) -> Iterator[None]:
+    # SQLite needs an explicit BEGIN to keep multiple SELECTs in one snapshot.
+    with db.begin():
+        db.connection().exec_driver_sql("BEGIN")
+        yield
+
+
+@contextmanager
+def write_transaction(db: Session) -> Iterator[None]:
+    # Reserve the writer before checking ownership and read-dependent constraints.
+    with db.begin():
+        db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        yield

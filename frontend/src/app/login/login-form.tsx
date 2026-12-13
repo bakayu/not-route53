@@ -12,12 +12,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  identityKey,
-  requestErrorMessage,
-  useIdentity,
-} from "@/features/auth/identity";
-import { api } from "@/lib/api/client";
+import { identityKey, useIdentity } from "@/features/auth/identity";
+import { api, requestErrorMessage } from "@/lib/api/client";
 import styles from "./login.module.css";
 
 const orange = { default: "#ff9900", hover: "#ec8900", active: "#df8000" };

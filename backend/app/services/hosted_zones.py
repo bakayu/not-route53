@@ -4,12 +4,13 @@ from uuid import uuid4
 
 from sqlmodel import Session
 
+from app.database import read_transaction, write_transaction
 from app.models.hosted_zone import HostedZone
 from app.repositories import dns_records as records
 from app.repositories import hosted_zones as repo
 from app.schemas.hosted_zones import Vpc, ZoneCreate, ZoneDetail, ZoneList, ZoneUpdate
 from app.services.dns_seeds import seed_example_records
-from app.services.session_access import begin_write, require_session
+from app.services.session_access import require_session
 
 ZONE_LIMIT = 30
 DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
@@ -122,8 +123,7 @@ def reset_zones(db: Session, workspace_id: str, now: int) -> int:
 
 
 def list_zones(db: Session, token: str | None) -> ZoneList:
-    with db.begin():
-        db.connection().exec_driver_sql("BEGIN")
+    with read_transaction(db):
         _, workspace, _ = require_session(db, token, int(time()))
         items = [
             _summary(zone, ids, count)
@@ -145,8 +145,7 @@ def require_owned_zone(db: Session, workspace_id: str, zone_id: str) -> HostedZo
 
 
 def get_zone(db: Session, token: str | None, zone_id: str) -> ZoneDetail:
-    with db.begin():
-        db.connection().exec_driver_sql("BEGIN")
+    with read_transaction(db):
         _, workspace, _ = require_session(db, token, int(time()))
         zone = require_owned_zone(db, workspace.id, zone_id)
         return _summary(
@@ -157,8 +156,7 @@ def get_zone(db: Session, token: str | None, zone_id: str) -> ZoneDetail:
 
 
 def create_zone(db: Session, token: str | None, data: ZoneCreate) -> ZoneDetail:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
         if repo.zone_count(db, workspace.id) >= ZONE_LIMIT:
@@ -169,8 +167,7 @@ def create_zone(db: Session, token: str | None, data: ZoneCreate) -> ZoneDetail:
 def update_zone(
     db: Session, token: str | None, zone_id: str, data: ZoneUpdate
 ) -> ZoneDetail:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
         zone = require_owned_zone(db, workspace.id, zone_id)
@@ -192,8 +189,7 @@ def update_zone(
 
 
 def delete_zone(db: Session, token: str | None, zone_id: str) -> None:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         _, workspace, _ = require_session(db, token, int(time()))
         zone = require_owned_zone(db, workspace.id, zone_id)
         if records.has_user_records(db, workspace.id, zone_id):
