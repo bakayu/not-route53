@@ -1,4 +1,5 @@
 import { AwsLogo } from "@/components/branding";
+import Button from "@cloudscape-design/components/button";
 import TopNavigation from "@cloudscape-design/components/top-navigation";
 import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import Link from "next/link";
@@ -25,7 +26,13 @@ export function ConsoleHeader({
   onDeleteAccount,
   position,
   changePosition,
+  dark,
+  toggleTheme,
+  showShortcuts,
 }: AccountActions & {
+  dark: boolean;
+  toggleTheme: () => void;
+  showShortcuts: () => void;
   position: "side" | "bottom";
   changePosition: (position: "side" | "bottom") => void;
 }) {
@@ -40,6 +47,14 @@ export function ConsoleHeader({
       >
         <AwsLogo width={36} />
       </Link>
+      <span className={styles.placeholder}>
+        <Button
+          variant="icon"
+          iconName="gen-ai"
+          disabled
+          ariaLabel="AI assistant unavailable"
+        />
+      </span>
       <ButtonDropdown
         ariaLabel="Services"
         variant="icon"
@@ -67,6 +82,9 @@ export function ConsoleHeader({
       />
       <div className={styles.search}>
         <ConsoleSearch />
+        <kbd aria-hidden="true" className={styles.searchShortcut}>
+          [Alt+S]
+        </kbd>
       </div>
       <div className={styles.utilities}>
         <TopNavigation
@@ -88,7 +106,14 @@ export function ConsoleHeader({
               type: "menu-dropdown",
               iconName: "settings",
               ariaLabel: "Console settings",
+              title: "Settings",
+              disableUtilityCollapse: true,
               items: [
+                {
+                  id: "theme",
+                  text: dark ? "Switch to light mode" : "Switch to dark mode",
+                },
+                { id: "shortcuts", text: "Keyboard shortcuts" },
                 {
                   id: "side",
                   text: "Details on side",
@@ -101,6 +126,8 @@ export function ConsoleHeader({
                 },
               ],
               onItemClick: ({ detail }) => {
+                if (detail.id === "theme") toggleTheme();
+                if (detail.id === "shortcuts") showShortcuts();
                 if (detail.id === "side" || detail.id === "bottom")
                   changePosition(detail.id);
               },
@@ -145,6 +172,14 @@ export function ConsoleHeader({
           }}
         />
       </div>
+      <span className={styles.cloudShell}>
+        <Button
+          variant="icon"
+          iconName="command-prompt"
+          disabled
+          ariaLabel="CloudShell unavailable"
+        />
+      </span>
     </header>
   );
 }

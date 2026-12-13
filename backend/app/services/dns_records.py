@@ -36,11 +36,15 @@ def _check_owner(
     kind: str,
     current: DnsRecordSet | None = None,
 ) -> None:
-    if kind == "CNAME" and name == apex:
-        raise InvalidRecord(["name"], "CNAME records cannot use the hosted zone apex.")
     types = repo.types_at_owner(db, workspace_id, zone_id, name)
     if current and current.name == name:
         types.discard(current.record_type)
+    check_record_types(apex, name, kind, types)
+
+
+def check_record_types(apex: str, name: str, kind: str, types: set[str]) -> None:
+    if kind == "CNAME" and name == apex:
+        raise InvalidRecord(["name"], "CNAME records cannot use the hosted zone apex.")
     if kind in types:
         raise RecordConflict("A record set with this name and type already exists.")
     if "CNAME" in types or (types and kind == "CNAME"):

@@ -13,9 +13,9 @@
 }
 .badge {
   border-radius: 11px;
-  background: #eeedeb;
+  background: var(--console-badge, #eeedeb);
   padding: 1px 8px;
-  color: #25221e;
+  color: var(--console-text, #25221e);
   font-size: 11px;
   line-height: 18px;
 }

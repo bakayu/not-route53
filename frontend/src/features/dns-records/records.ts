@@ -50,6 +50,9 @@ export const recordQuery = (zoneId: string, recordId: string) =>
 export const createRecordPath = (id: string) =>
   `${zonePath(id)}/records/create`;
 
+export const importRecordsPath = (id: string) =>
+  `${zonePath(id)}/records/import`;
+
 export function refreshRecords(client: QueryClient, zoneId: string) {
   return Promise.all([
     client.invalidateQueries({ queryKey: recordsQuery(zoneId).queryKey }),

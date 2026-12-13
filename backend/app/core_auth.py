@@ -1,4 +1,5 @@
 import os
+import re
 from collections import deque
 from time import monotonic
 
@@ -9,6 +10,8 @@ from app.errors import error_response
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 BODY_LIMIT = 4096
+IMPORT_BODY_LIMIT = 200_000
+IMPORT_PATH = re.compile(r"/api/hosted-zones/[^/]+/import(?:/preview)?/?")
 CREDENTIAL_LIMITS = {
     ("POST", "/api/auth/register"): 20,
     ("POST", "/api/auth/login"): 60,
@@ -71,13 +74,18 @@ class ApiRequestLimits:
                 return
             attempts.append(now)
 
+        body_limit = (
+            IMPORT_BODY_LIMIT
+            if scope["method"] == "POST" and IMPORT_PATH.fullmatch(scope["path"])
+            else BODY_LIMIT
+        )
         body = bytearray()
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             chunk = message.get("body", b"")
-            if len(body) + len(chunk) > BODY_LIMIT:
+            if len(body) + len(chunk) > body_limit:
                 response = error_response(
                     413, "BODY_TOO_LARGE", "Request body is too large."
                 )

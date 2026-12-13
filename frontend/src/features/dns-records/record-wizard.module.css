@@ -1,8 +1,8 @@
 .label {
-  color: #202631;
+  color: var(--console-text, #202631);
 }
 .description {
-  color: #565c65;
+  color: var(--console-secondary, #565c65);
 }
 .diagram {
   display: grid;
@@ -13,4 +13,8 @@
 .diagram img {
   max-width: 100%;
   object-fit: scale-down;
+}
+
+:global(body[data-console-theme="dark"]) .diagram img {
+  filter: invert(1) hue-rotate(180deg);
 }

@@ -1,3 +1,23 @@
+:root {
+  --link-highlight: #315eff;
+}
+
 body {
   margin: 0;
+}
+
+a:any-link:is(:hover, :focus-visible) {
+  color: var(--link-highlight);
+}
+
+body[data-console-theme="dark"] {
+  color-scheme: dark;
+  --console-surface: #11100f;
+  --console-border: #35322e;
+  --console-text: #dedad4;
+  --console-secondary: #bdb7ae;
+  --console-badge: #35322e;
+  --link-highlight: #91afff;
+  background: var(--console-surface);
+  color: var(--console-text);
 }

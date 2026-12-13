@@ -15,5 +15,5 @@
   padding-block: 8px;
 }
 .resources a + a {
-  border-top: 1px solid #dedee3;
+  border-top: 1px solid var(--console-border, #dedee3);
 }

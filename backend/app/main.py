@@ -20,6 +20,7 @@ from app.routers.dns_records import register_record_errors
 from app.routers.dns_records import router as record_router
 from app.routers.hosted_zones import register_zone_errors
 from app.routers.hosted_zones import router as zone_router
+from app.routers.zone_transfer import router as transfer_router
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,7 @@ def create_app(database_path: Path | None = None) -> FastAPI:
     application.include_router(zone_router)
     register_record_errors(application)
     application.include_router(record_router)
+    application.include_router(transfer_router)
 
     @application.get(
         "/health",

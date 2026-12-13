@@ -1,5 +1,5 @@
 .protection {
-  border-top: 1px solid #e4e1dd;
+  border-top: 1px solid var(--console-border, #e4e1dd);
   padding-top: 12px;
 }
 .name {
@@ -33,7 +33,7 @@
   min-width: 0;
 }
 .summary dt {
-  color: #69645c;
+  color: var(--console-secondary, #69645c);
   white-space: nowrap;
 }
 .summary dd {
@@ -48,7 +48,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #211f1c;
+  color: var(--console-text, #211f1c);
   font: inherit;
   font-weight: 400;
   text-decoration: underline;
@@ -56,5 +56,5 @@
   cursor: pointer;
 }
 .switchMode:is(:hover, :focus-visible) {
-  color: #315eff;
+  color: var(--link-highlight);
 }
