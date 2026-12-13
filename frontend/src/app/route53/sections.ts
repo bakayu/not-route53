@@ -36,4 +36,10 @@ export const sections = [
   },
   { slug: "trafficpolicies", label: "Traffic policies", group: "Traffic flow" },
   { slug: "policy-records", label: "Policy records", group: "Traffic flow" },
+  { slug: "dns-firewall", label: "DNS Firewall", group: null },
+  {
+    slug: "application-recovery-controller",
+    label: "Application Recovery Controller",
+    group: null,
+  },
 ] as const;

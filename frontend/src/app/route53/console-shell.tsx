@@ -1,5 +1,6 @@
 "use client";
 
+import { apiReferencePath, reviewerGuideUrl } from "@/lib/documentation";
 import { disclaimer } from "@/components/branding";
 import { readPreference, savePreference } from "@/lib/preferences";
 import { useQuery } from "@tanstack/react-query";
@@ -174,6 +175,19 @@ export function ConsoleShell({
         onToolsChange={({ detail }) => setHelpOpen(detail.open)}
         tools={
           <HelpPanel
+            footer={
+              <>
+                <h3>More resources</h3>
+                <ul>
+                  <li>
+                    <a href={reviewerGuideUrl}>Reviewer guide</a>
+                  </li>
+                  <li>
+                    <a href={apiReferencePath}>API reference</a>
+                  </li>
+                </ul>
+              </>
+            }
             header={
               <h2>
                 {zoneForm

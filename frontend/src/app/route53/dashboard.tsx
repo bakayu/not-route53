@@ -1,5 +1,6 @@
 "use client";
 
+import { apiReferencePath, reviewerGuideUrl } from "@/lib/documentation";
 import { useCollection } from "@cloudscape-design/collection-hooks";
 import Box from "@cloudscape-design/components/box";
 import Button from "@cloudscape-design/components/button";
@@ -146,13 +147,8 @@ export function DashboardContent() {
         }
       >
         <div className={styles.resources}>
-          <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html">
-            Documentation
-          </a>
-          <a href="https://docs.aws.amazon.com/Route53/latest/APIReference/Welcome.html">
-            API reference
-          </a>
-          <a href="https://aws.amazon.com/route53/faqs/">FAQs</a>
+          <a href={reviewerGuideUrl}>Reviewer guide</a>
+          <a href={apiReferencePath}>API reference</a>
         </div>
       </Container>
       <ServiceStatus />

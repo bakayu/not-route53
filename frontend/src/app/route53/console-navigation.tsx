@@ -17,24 +17,9 @@ for (const group of new Set(sections.map((section) => section.group))) {
       href: `${consoleHome.href}/${section.slug}`,
     }));
   if (group) navigation.push({ type: "section", text: group, items });
+  else if (group === null) navigation.push({ type: "divider" }, ...items);
   else navigation.push(...items);
 }
-
-navigation.push(
-  { type: "divider" },
-  {
-    type: "link",
-    text: "DNS Firewall",
-    external: true,
-    href: "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
-  },
-  {
-    type: "link",
-    text: "Application Recovery Controller",
-    external: true,
-    href: "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html",
-  },
-);
 
 export function ConsoleNavigation({
   activeHref,
