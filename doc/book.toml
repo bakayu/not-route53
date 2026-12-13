@@ -1,0 +1,8 @@
+[book]
+title = "Not AWS Route 53"
+description = "Reviewer guide for the Route 53 take-home project"
+language = "en"
+src = "src"
+
+[output.html]
+git-repository-url = "https://github.com/bakayu/not-route53"

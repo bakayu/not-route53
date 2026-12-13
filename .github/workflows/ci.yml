@@ -1,6 +1,7 @@
 name: CI
 
 on:
+    workflow_call:
     pull_request:
     push:
         branches: [master]
@@ -82,3 +83,26 @@ jobs:
                   package-manager-cache: false
             - name: Test
               run: npm test
+
+    frontend_checks:
+        name: frontend lint and typecheck
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        defaults:
+            run:
+                working-directory: frontend
+
+        steps:
+            - *checkout
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: "24"
+                  cache: npm
+                  cache-dependency-path: frontend/package-lock.json
+            - name: Install locked dependencies
+              run: npm ci
+            - name: Lint
+              run: npm run lint
+            - name: Check types
+              run: npm run typecheck

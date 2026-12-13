@@ -1,0 +1,49 @@
+name: Reviewer docs
+
+on:
+  pull_request:
+    paths: ["doc/**", ".github/workflows/docs.yml"]
+  push:
+    branches: [master]
+    paths: ["doc/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build book
+        run: |
+          asset=mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz
+          curl -fLsS -o "$RUNNER_TEMP/$asset" "https://github.com/rust-lang/mdBook/releases/download/v0.5.4/$asset"
+          echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  $RUNNER_TEMP/$asset" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" mdbook
+          "$RUNNER_TEMP/mdbook" build doc
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        with:
+          path: doc/book
+
+  publish:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

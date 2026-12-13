@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: registry
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      backend: ${{ steps.images.outputs.backend }}
+      frontend: ${{ steps.images.outputs.frontend }}
+      schema: ${{ steps.images.outputs.schema }}
+      config: ${{ steps.images.outputs.config }}
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      ACR_HOST: ${{ vars.ACR_HOST }}
+      IMAGE_PLATFORM: ${{ vars.IMAGE_PLATFORM }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check tag and registry
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          git merge-base --is-ancestor HEAD origin/master
+          [[ "$ACR_NAME" =~ ^[a-z0-9]+$ && "$ACR_HOST" == "$ACR_NAME.azurecr.io" ]]
+          [[ "$IMAGE_PLATFORM" == linux/amd64 || "$IMAGE_PLATFORM" == linux/arm64 ]]
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: docker/setup-qemu-action@v3
+        if: env.IMAGE_PLATFORM == 'linux/arm64'
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and publish images
+        id: images
+        run: |
+          az acr login --name "$ACR_NAME"
+          for service in backend frontend; do
+            docker buildx build --push --platform "$IMAGE_PLATFORM" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$ACR_HOST/$service:$GITHUB_REF_NAME" \
+              --cache-from "type=gha,scope=$service" \
+              --cache-to "type=gha,scope=$service,mode=max" \
+              --metadata-file "$RUNNER_TEMP/$service.json" "$service"
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$service.json")
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf '%s=%s\n' "$service" "$digest" >> "$GITHUB_OUTPUT"
+          done
+          backend_digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/backend.json")
+          frontend_digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/frontend.json")
+          bash deploy/smoke.sh "$ACR_HOST/backend@$backend_digest" "$ACR_HOST/frontend@$frontend_digest" "$IMAGE_PLATFORM"
+          schema=$(docker run --rm --platform "$IMAGE_PLATFORM" "$ACR_HOST/backend@$backend_digest" alembic heads | awk '{print $1}')
+          [[ "$schema" =~ ^[A-Za-z0-9_]+$ ]]
+          config=$(sha256sum compose.yaml Caddyfile deploy/release.sh | sha256sum | cut -d ' ' -f 1)
+          printf 'schema=%s\nconfig=%s\n' "$schema" "$config" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: route53-production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BACKEND: ${{ needs.publish.outputs.backend }}
+      FRONTEND: ${{ needs.publish.outputs.frontend }}
+      SCHEMA: ${{ needs.publish.outputs.schema }}
+      CONFIG_HASH: ${{ needs.publish.outputs.config }}
+      APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_VM: ${{ vars.AZURE_VM }}
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Apply release on Azure VM
+        run: |
+          marker="ROUTE53_RELEASE_OK $GITHUB_REF_NAME $BACKEND $FRONTEND"
+          result=$(az vm run-command invoke \
+              --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_VM" \
+              --command-id RunShellScript \
+              --scripts 'exec bash /opt/route53/deploy/release.sh "$1" "$2" "$3" "$4" "$5"' \
+              --parameters "$GITHUB_REF_NAME" "$BACKEND" "$FRONTEND" "$SCHEMA" "$CONFIG_HASH" \
+              --query 'value[].message' --output tsv)
+          printf '%s\n' "$result"
+          grep -Fxq "$marker" <<< "$result"
+          curl --fail --silent --show-error --max-time 15 "$APP_ORIGIN/health" | jq -e '.status == "ok"'
+          for endpoint in /login /api/docs /api/openapi.json; do
+            curl --fail --silent --show-error --max-time 15 "$APP_ORIGIN$endpoint" -o /dev/null
+          done

@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 
 export default function config(phase: string): NextConfig {
   if (phase !== PHASE_DEVELOPMENT_SERVER) {
-    return {};
+    return { output: "standalone" };
   }
 
   const apiOrigin = new URL(
