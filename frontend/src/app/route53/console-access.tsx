@@ -5,11 +5,8 @@ import Button from "@cloudscape-design/components/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import {
-  identityKey,
-  requestErrorMessage,
-  useIdentity,
-} from "@/features/auth/identity";
+import { identityKey, useIdentity } from "@/features/auth/identity";
+import { requestErrorMessage } from "@/lib/api/client";
 import { WorkspaceConsole } from "./workspace-console";
 import styles from "./console-shell.module.css";
 

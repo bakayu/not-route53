@@ -10,10 +10,10 @@ import Table from "@cloudscape-design/components/table";
 import Tiles from "@cloudscape-design/components/tiles";
 import Wizard from "@cloudscape-design/components/wizard";
 import { useState, type ReactNode } from "react";
-import { requestErrorMessage } from "@/features/auth/identity";
-import { RecordForm, type CreateBody } from "./record-form";
+import { requestErrorMessage } from "@/lib/api/client";
+import { SingleRecordForm } from "./single-record-form";
 import formStyles from "./record-form.module.css";
-import { parseDraft, type RecordDraft } from "./record-fields";
+import { parseDraft, type CreateBody, type RecordDraft } from "./record-draft";
 import { RecordValues } from "./record-values";
 
 import { routingPolicies } from "./records";
@@ -27,8 +27,7 @@ export function RecordWizard({
   error,
   clearError,
   onCancel,
-  onSubmit,
-  onBatch,
+  onCreate,
   onSwitch,
 }: {
   zoneName: string;
@@ -38,8 +37,7 @@ export function RecordWizard({
   error: unknown;
   clearError: () => void;
   onCancel: () => void;
-  onSubmit: (body: CreateBody) => void;
-  onBatch: (items: CreateBody[]) => void;
+  onCreate: (items: CreateBody[]) => void;
   onSwitch: (value: RecordDraft[]) => void;
 }) {
   const [step, setStep] = useState(0);
@@ -92,14 +90,13 @@ export function RecordWizard({
             setEditor("new");
             return;
           }
-          const parsed = configured.map((item) => parseDraft(item, false));
+          const parsed = configured.map(parseDraft);
           const invalid = parsed.findIndex((item) => !item.valid);
           if (invalid >= 0) {
             setEditor(configured[invalid]);
             return;
           }
-          if (parsed.length === 1) onSubmit(parsed[0].body);
-          else onBatch(parsed.map((item) => item.body));
+          onCreate(parsed.map((item) => item.body));
         }}
         steps={[
           {
@@ -213,9 +210,7 @@ export function RecordWizard({
                     {
                       header: "Value/Route traffic to",
                       cell: (item) => (
-                        <RecordValues
-                          values={parseDraft(item, false).body.values}
-                        />
+                        <RecordValues values={parseDraft(item).body.values} />
                       ),
                     },
                     { header: "TTL (seconds)", cell: (item) => item.ttl },
@@ -236,17 +231,12 @@ export function RecordWizard({
           closeAriaLabel="Close record definition"
           onDismiss={() => setEditor(null)}
         >
-          <RecordForm
+          <SingleRecordForm
+            mode="define"
             zoneName={zoneName}
-            initial={editor === "new" ? undefined : [editor]}
+            initial={editor === "new" ? undefined : editor}
             onCancel={() => setEditor(null)}
-            onSubmit={(body) => {
-              const draft: RecordDraft = {
-                name: body.name ?? "",
-                type: body.record_type,
-                ttl: String(body.ttl ?? 300),
-                values: body.values.join("\n"),
-              };
+            onSubmit={(draft) => {
               update(
                 editor === "new"
                   ? [...configured, draft]

@@ -10,10 +10,6 @@ export function sessionRequired(error: unknown) {
   return error instanceof ApiError && error.status === 401;
 }
 
-export function requestErrorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : "The request failed.";
-}
-
 export function useIdentity() {
   return useQuery({
     queryKey: identityKey,

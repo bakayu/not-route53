@@ -63,3 +63,22 @@ jobs:
             - *install
             - name: Test
               run: uv run --locked pytest
+
+    frontend_test:
+        name: frontend tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        defaults:
+            run:
+                working-directory: frontend
+
+        steps:
+            - *checkout
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: "24"
+                  package-manager-cache: false
+            - name: Test
+              run: npm test

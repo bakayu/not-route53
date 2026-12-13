@@ -265,6 +265,15 @@ def test_bulk_create_is_atomic(tmp_path: Path, monkeypatch: MonkeyPatch) -> None
             response = client.post(endpoint, headers=ORIGIN, json=[first, invalid])
             assert response.status_code == status
             assert client.get(url).json()["total"] == 2
+        rejected = client.post(
+            endpoint, headers=ORIGIN, json=[first, {**second, "values": ["bad"]}]
+        )
+        assert rejected.json()["error"]["details"][0]["field"] == [
+            "body",
+            1,
+            "values",
+            0,
+        ]
         monkeypatch.setattr(dns_records, "RECORD_LIMIT", 3)
         assert (
             client.post(endpoint, headers=ORIGIN, json=[first, second]).status_code

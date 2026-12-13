@@ -12,11 +12,11 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from app.database import create_database_engine
+from app.dependencies import COOKIE_NAME
 from app.main import create_app
 from app.models.dns_record import DnsRecordSet
 from app.models.hosted_zone import HostedZone, ZoneVpcAssociation
 from app.models.workspace import DemoSession, User, Workspace
-from app.routers.auth import COOKIE_NAME
 from app.services import hosted_zones
 
 ORIGIN = {"Origin": "http://localhost:3000"}

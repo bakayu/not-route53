@@ -2,21 +2,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-type RecordType = Literal[
-    "A",
-    "AAAA",
-    "CAA",
-    "CNAME",
-    "MX",
-    "NS",
-    "PTR",
-    "SRV",
-    "TXT",
-    "SPF",
-    "NAPTR",
-    "HTTPS",
-    "SVCB",
-]
+from app.dns_types import RecordType
+
 type Ttl = Annotated[int, Field(strict=True, ge=0, le=2147483647)]
 type RecordValues = Annotated[
     list[Annotated[str, StringConstraints(min_length=1, max_length=1024)]],

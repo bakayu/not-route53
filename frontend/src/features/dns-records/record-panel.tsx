@@ -7,10 +7,10 @@ import Skeleton from "@cloudscape-design/components/skeleton";
 import { panelLabels } from "@/components/panel-labels";
 import SplitPanel from "@cloudscape-design/components/split-panel";
 import { useQuery } from "@tanstack/react-query";
-import { requestErrorMessage } from "@/features/auth/identity";
+import { requestErrorMessage } from "@/lib/api/client";
 import { useZoneUi } from "@/features/hosted-zones/zone-ui";
 import Button from "@cloudscape-design/components/button";
-import { RecordEdit } from "./record-form";
+import { RecordEdit } from "./record-edit";
 import { CopyValue } from "@/components/copy-value";
 import { recordQuery } from "./records";
 

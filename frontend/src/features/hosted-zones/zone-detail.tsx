@@ -16,7 +16,7 @@ import Skeleton from "@cloudscape-design/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { requestErrorMessage } from "@/features/auth/identity";
+import { requestErrorMessage } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/client";
 import { ZoneDelete } from "./zone-delete";
 import { ZoneForm } from "./zone-form";

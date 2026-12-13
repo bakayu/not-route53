@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from sqlalchemy import (
     JSON,
@@ -9,6 +9,8 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlmodel import Field, SQLModel
+
+from app.dns_types import RecordType
 
 
 class DnsRecordSet(SQLModel, table=True):
@@ -38,7 +40,7 @@ class DnsRecordSet(SQLModel, table=True):
         )
     )
     name: str = Field(max_length=254)
-    record_type: str
+    record_type: RecordType | Literal["SOA"] = Field(sa_type=String)
     ttl: int
     values: list[str] = Field(sa_column=Column(JSON, nullable=False))
     is_default: bool

@@ -1,13 +1,16 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
-from fastapi.security import APIKeyCookie
-from sqlmodel import Session
 
 from app.core_auth import production
-from app.database import get_session
-from app.errors import ErrorResponse, error_response
+from app.dependencies import COOKIE_NAME, Database, SessionToken
+from app.errors import (
+    LIMIT_ERROR,
+    UNAUTHORIZED,
+    VALIDATION_ERROR,
+    WRITE_ERRORS,
+    ErrorResponse,
+    error_response,
+)
 from app.schemas.auth import (
     Credentials,
     DeleteAccountRequest,
@@ -18,26 +21,7 @@ from app.schemas.auth import (
 from app.services import auth
 from app.services.session_access import SessionRequired
 
-COOKIE_NAME = "route53_session"
-cookie = APIKeyCookie(name=COOKIE_NAME, auto_error=False)
-SessionToken = Annotated[str | None, Depends(cookie)]
-Database = Annotated[Session, Depends(get_session)]
-type ErrorResponses = dict[int | str, dict[str, str | type[ErrorResponse]]]
-
 router = APIRouter(prefix="/api")
-UNAUTHORIZED: ErrorResponses = {
-    401: {"model": ErrorResponse, "description": "Session required"}
-}
-WRITE_ERRORS: ErrorResponses = {
-    403: {"model": ErrorResponse, "description": "Origin forbidden"},
-    413: {"model": ErrorResponse, "description": "Request too large"},
-}
-VALIDATION_ERROR: ErrorResponses = {
-    422: {"model": ErrorResponse, "description": "Invalid request body"}
-}
-LIMIT_ERROR: ErrorResponses = {
-    429: {"model": ErrorResponse, "description": "Demo limit reached"}
-}
 
 
 def register_auth_errors(app: FastAPI) -> None:

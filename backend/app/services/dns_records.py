@@ -4,12 +4,13 @@ from uuid import uuid4
 import dns.name
 from sqlmodel import Session
 
+from app.database import read_transaction, write_transaction
 from app.models.dns_record import DnsRecordSet
 from app.repositories import dns_records as repo
 from app.schemas.dns_records import RecordCreate, RecordDetail, RecordList, RecordUpdate
 from app.services.dns_validation import InvalidRecord, record_name, record_values
 from app.services.hosted_zones import require_owned_zone
-from app.services.session_access import begin_write, require_session
+from app.services.session_access import require_session
 
 RECORD_LIMIT = 500
 
@@ -56,8 +57,7 @@ def _get_record(
 
 
 def list_records(db: Session, token: str | None, zone_id: str) -> RecordList:
-    with db.begin():
-        db.connection().exec_driver_sql("BEGIN")
+    with read_transaction(db):
         _, workspace, _ = require_session(db, token, int(time()))
         require_owned_zone(db, workspace.id, zone_id)
         items = [
@@ -84,8 +84,7 @@ def create_records(
     *,
     bulk: bool = False,
 ) -> list[RecordDetail]:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
         zone = require_owned_zone(db, workspace.id, zone_id)
@@ -131,8 +130,7 @@ def create_records(
 def update_record(
     db: Session, token: str | None, zone_id: str, record_id: str, data: RecordUpdate
 ) -> RecordDetail:
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
         zone = require_owned_zone(db, workspace.id, zone_id)
@@ -141,11 +139,7 @@ def update_record(
         origin = dns.name.from_text(zone.name)
         if record.is_default and fields.intersection({"name", "record_type"}):
             raise RecordConflict("Default record names and types cannot be changed.")
-        kind = (
-            data.record_type
-            if "record_type" in fields
-            else RecordDetail.model_validate(record).record_type
-        )
+        kind = data.record_type if "record_type" in fields else record.record_type
         name = record_name(data.name, origin) if "name" in fields else record.name
         if name != record.name or kind != record.record_type:
             _check_owner(db, workspace.id, zone_id, zone.name, name, kind, record)
@@ -155,9 +149,9 @@ def update_record(
             )
         record.name = name
         record.record_type = kind
-        if "ttl" in data.model_fields_set:
+        if "ttl" in fields:
             record.ttl = data.ttl
-        if data.model_fields_set:
+        if fields:
             record.updated_at = now
         return RecordDetail.model_validate(record)
 
@@ -167,8 +161,7 @@ def delete_records(
 ) -> int:
     if len(set(record_ids)) != len(record_ids):
         raise InvalidRecord([], "Record IDs must be distinct.")
-    with db.begin():
-        begin_write(db)
+    with write_transaction(db):
         _, workspace, _ = require_session(db, token, int(time()))
         records = repo.selected_records(db, workspace.id, zone_id, record_ids)
         if len(records) != len(record_ids):

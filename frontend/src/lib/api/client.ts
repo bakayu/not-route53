@@ -1,12 +1,31 @@
 import createFetchClient from "openapi-fetch";
 import createQueryClient from "openapi-react-query";
-import type { paths } from "./generated";
+import type { components, paths } from "./generated";
+
+type FieldError = components["schemas"]["FieldError"];
+
+function isFieldError(value: unknown): value is FieldError {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "code" in value &&
+    typeof value.code === "string" &&
+    "message" in value &&
+    typeof value.message === "string" &&
+    "field" in value &&
+    Array.isArray(value.field) &&
+    value.field.every(
+      (part: unknown) => typeof part === "string" || Number.isInteger(part),
+    )
+  );
+}
 
 export class ApiError extends Error {
   constructor(
     readonly code: string,
     message: string,
     readonly status?: number,
+    readonly details: readonly FieldError[] = [],
   ) {
     super(message);
     this.name = "ApiError";
@@ -42,7 +61,11 @@ fetchClient.use({
         "message" in error &&
         typeof error.message === "string"
       ) {
-        throw new ApiError(error.code, error.message, response.status);
+        const details =
+          "details" in error && Array.isArray(error.details)
+            ? error.details.filter(isFieldError)
+            : [];
+        throw new ApiError(error.code, error.message, response.status, details);
       }
     }
 
@@ -55,3 +78,7 @@ fetchClient.use({
 });
 
 export const api = createQueryClient(fetchClient);
+
+export function requestErrorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : "The request failed.";
+}

@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import uuid4
 
 from sqlalchemy import func
@@ -9,6 +10,14 @@ from app.models.hosted_zone import HostedZone
 
 
 def add_defaults(db: Session, zone: HostedZone, now: int) -> None:
+    defaults: tuple[tuple[Literal["NS", "SOA"], int, list[str]], ...] = (
+        ("NS", 172800, ["ns1.example.net.", "ns2.example.net."]),
+        (
+            "SOA",
+            900,
+            ["ns1.example.net. hostmaster.example.net. 1 7200 900 1209600 86400"],
+        ),
+    )
     db.add_all(
         [
             DnsRecordSet(
@@ -22,16 +31,7 @@ def add_defaults(db: Session, zone: HostedZone, now: int) -> None:
                 created_at=now,
                 updated_at=now,
             )
-            for record_type, ttl, values in (
-                ("NS", 172800, ["ns1.example.net.", "ns2.example.net."]),
-                (
-                    "SOA",
-                    900,
-                    [
-                        "ns1.example.net. hostmaster.example.net. 1 7200 900 1209600 86400"
-                    ],
-                ),
-            )
+            for record_type, ttl, values in defaults
         ]
     )
 

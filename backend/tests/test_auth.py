@@ -11,9 +11,9 @@ from sqlmodel import Session, select
 
 from app.core_auth import CREDENTIAL_LIMITS
 from app.database import create_database_engine
+from app.dependencies import COOKIE_NAME
 from app.main import create_app
 from app.models.workspace import DemoSession, User, Workspace
-from app.routers.auth import COOKIE_NAME
 from app.services import auth
 
 ORIGIN = {"Origin": "http://localhost:3000"}

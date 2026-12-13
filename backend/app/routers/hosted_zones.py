@@ -1,15 +1,16 @@
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.errors import ErrorResponse, FieldError, error_response
-from app.routers.auth import (
+from app.dependencies import Database, SessionToken
+from app.errors import (
     LIMIT_ERROR,
     UNAUTHORIZED,
     VALIDATION_ERROR,
     WRITE_ERRORS,
-    Database,
+    ErrorResponse,
     ErrorResponses,
-    SessionToken,
+    FieldError,
+    error_response,
 )
 from app.schemas.hosted_zones import (
     VpcCatalog,

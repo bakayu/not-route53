@@ -7,9 +7,7 @@ import HelpPanel from "@cloudscape-design/components/help-panel";
 import { ConsoleHeader, type AccountActions } from "./console-header";
 import { recordsQuery } from "@/features/dns-records/records";
 import BreadcrumbGroup from "@cloudscape-design/components/breadcrumb-group";
-import SideNavigation, {
-  type SideNavigationProps,
-} from "@cloudscape-design/components/side-navigation";
+import { ConsoleNavigation } from "./console-navigation";
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -39,38 +37,6 @@ const AppLayout = dynamic(
         <div role="status">Loading console</div>
       </main>
     ),
-  },
-);
-
-const navigation: SideNavigationProps.Item[] = [
-  { type: "link", text: consoleHome.label, href: consoleHome.href },
-  { type: "link", text: "Hosted zones", href: zonesPath },
-];
-for (const group of new Set(sections.map((section) => section.group))) {
-  const items: SideNavigationProps.Item[] = sections
-    .filter((section) => section.group === group)
-    .map((section) => ({
-      type: "link",
-      text: section.label,
-      href: `${consoleHome.href}/${section.slug}`,
-    }));
-  if (group) navigation.push({ type: "section", text: group, items });
-  else navigation.push(...items);
-}
-
-navigation.push(
-  { type: "divider" },
-  {
-    type: "link",
-    text: "DNS Firewall",
-    external: true,
-    href: "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html",
-  },
-  {
-    type: "link",
-    text: "Application Recovery Controller",
-    external: true,
-    href: "https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html",
   },
 );
 
@@ -316,15 +282,9 @@ export function ConsoleShell({
           />
         }
         navigation={
-          <SideNavigation
-            header={{ text: "Route 53", href: consoleHome.href }}
-            items={navigation}
+          <ConsoleNavigation
             activeHref={zonePage ? zonesPath : pathname}
-            onFollow={(event) => {
-              if (event.detail.external) return;
-              event.preventDefault();
-              router.push(event.detail.href);
-            }}
+            onNavigate={router.push}
           />
         }
         splitPanel={

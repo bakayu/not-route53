@@ -8,9 +8,8 @@ import Button from "@cloudscape-design/components/button";
 import Modal from "@cloudscape-design/components/modal";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import { useQueryClient } from "@tanstack/react-query";
-import { requestErrorMessage } from "@/features/auth/identity";
 import { useZoneUi } from "@/features/hosted-zones/zone-ui";
-import { api } from "@/lib/api/client";
+import { api, requestErrorMessage } from "@/lib/api/client";
 import { recordQuery, refreshRecords, type DnsRecord } from "./records";
 
 export function RecordDelete({

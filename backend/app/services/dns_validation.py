@@ -5,7 +5,7 @@ import dns.name
 import dns.rdata
 from dns.exception import DNSException
 
-from app.schemas.dns_records import RecordType
+from app.dns_types import RecordType
 
 LABEL = re.compile(rb"[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?")
 
