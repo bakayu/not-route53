@@ -94,3 +94,13 @@ def types_at_owner(db: Session, workspace_id: str, zone_id: str, name: str) -> s
             _owned_records(workspace_id, zone_id).where(DnsRecordSet.name == name)
         )
     }
+
+
+def selected_records(
+    db: Session, workspace_id: str, zone_id: str, ids: list[str]
+) -> list[DnsRecordSet]:
+    return list(
+        db.exec(
+            _owned_records(workspace_id, zone_id).where(col(DnsRecordSet.id).in_(ids))
+        ).all()
+    )

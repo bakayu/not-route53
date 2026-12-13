@@ -76,33 +76,56 @@ def get_record(
     )
 
 
-def create_record(
-    db: Session, token: str | None, zone_id: str, data: RecordCreate
-) -> RecordDetail:
+def create_records(
+    db: Session,
+    token: str | None,
+    zone_id: str,
+    items: list[RecordCreate],
+    *,
+    bulk: bool = False,
+) -> list[RecordDetail]:
     with db.begin():
         begin_write(db)
         now = int(time())
         _, workspace, _ = require_session(db, token, now)
         zone = require_owned_zone(db, workspace.id, zone_id)
-        origin = dns.name.from_text(zone.name)
-        name = record_name(data.name, origin)
-        values = record_values(data.record_type, data.values, origin)
-        _check_owner(db, workspace.id, zone_id, zone.name, name, data.record_type)
-        if repo.count_records(db, workspace.id, zone_id) >= RECORD_LIMIT:
+        if repo.count_records(db, workspace.id, zone_id) + len(items) > RECORD_LIMIT:
             raise RecordLimitReached
-        record = DnsRecordSet(
-            id=uuid4().hex,
-            zone_id=zone_id,
-            name=name,
-            record_type=data.record_type,
-            ttl=data.ttl,
-            values=values,
-            is_default=False,
-            created_at=now,
-            updated_at=now,
-        )
-        db.add(record)
-        return RecordDetail.model_validate(record)
+        origin = dns.name.from_text(zone.name)
+        created = []
+        for index, data in enumerate(items):
+            try:
+                name = record_name(data.name, origin)
+                values = record_values(data.record_type, data.values, origin)
+                _check_owner(
+                    db, workspace.id, zone_id, zone.name, name, data.record_type
+                )
+            except InvalidRecord as error:
+                if not bulk:
+                    raise
+                raise InvalidRecord(
+                    [index, *error.path], f"Record {index + 1}: {error}"
+                ) from error
+            except RecordConflict as error:
+                if not bulk:
+                    raise
+                raise RecordConflict(f"Record {index + 1}: {error}") from error
+            record = DnsRecordSet(
+                id=uuid4().hex,
+                zone_id=zone_id,
+                name=name,
+                record_type=data.record_type,
+                ttl=data.ttl,
+                values=values,
+                is_default=False,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(record)
+            # Later members must see earlier names and types before commit.
+            db.flush()
+            created.append(RecordDetail.model_validate(record))
+        return created
 
 
 def update_record(
@@ -139,11 +162,19 @@ def update_record(
         return RecordDetail.model_validate(record)
 
 
-def delete_record(db: Session, token: str | None, zone_id: str, record_id: str) -> None:
+def delete_records(
+    db: Session, token: str | None, zone_id: str, record_ids: list[str]
+) -> int:
+    if len(set(record_ids)) != len(record_ids):
+        raise InvalidRecord([], "Record IDs must be distinct.")
     with db.begin():
         begin_write(db)
         _, workspace, _ = require_session(db, token, int(time()))
-        record = _get_record(db, workspace.id, zone_id, record_id)
-        if record.is_default:
+        records = repo.selected_records(db, workspace.id, zone_id, record_ids)
+        if len(records) != len(record_ids):
+            raise RecordNotFound
+        if any(record.is_default for record in records):
             raise RecordConflict("Default NS and SOA records cannot be deleted.")
-        db.delete(record)
+        for record in records:
+            db.delete(record)
+        return len(records)

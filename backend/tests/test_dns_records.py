@@ -245,3 +245,74 @@ def test_change_record_identity(tmp_path: Path, monkeypatch: MonkeyPatch) -> Non
             "record_type": "AAAA",
             "values": ["2001:db8::1"],
         }
+
+
+def test_bulk_create_is_atomic(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    path = database(tmp_path, monkeypatch)
+    with TestClient(create_app(path)) as client:
+        zone = new_zone(client, "batchowner")
+        url = zone + "/records"
+        endpoint = url + "/bulk-create"
+        first = {"name": "one", "record_type": "A", "values": ["192.0.2.1"]}
+        second = {**first, "name": "two"}
+        assert client.post(endpoint, headers=ORIGIN, json=[]).status_code == 422
+        for invalid, status in [
+            ({**second, "ttl": -1}, 422),
+            ({**second, "values": ["bad"]}, 422),
+            ({**first, "name": "ONE"}, 409),
+            ({**first, "record_type": "CNAME", "values": ["target.example."]}, 409),
+        ]:
+            response = client.post(endpoint, headers=ORIGIN, json=[first, invalid])
+            assert response.status_code == status
+            assert client.get(url).json()["total"] == 2
+        monkeypatch.setattr(dns_records, "RECORD_LIMIT", 3)
+        assert (
+            client.post(endpoint, headers=ORIGIN, json=[first, second]).status_code
+            == 429
+        )
+        assert client.get(zone).json()["record_count"] == 2
+
+
+def test_bulk_delete_is_scoped_and_atomic(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    path = database(tmp_path, monkeypatch)
+    with TestClient(create_app(path)) as owner, TestClient(create_app(path)) as other:
+        zone = new_zone(owner, "bulkowner")
+        url = zone + "/records"
+        foreign = new_zone(other, "bulkother") + "/records"
+        data = [
+            {"name": name, "record_type": "A", "values": ["192.0.2.1"]}
+            for name in ("one", "two")
+        ]
+        assert (
+            other.post(url + "/bulk-create", headers=ORIGIN, json=data).status_code
+            == 404
+        )
+        response = owner.post(url + "/bulk-create", headers=ORIGIN, json=data)
+        assert response.status_code == 201
+        ids = [item["id"] for item in response.json()]
+        assert len(ids) == 2
+        foreign_id = other.post(foreign, headers=ORIGIN, json=data[0]).json()["id"]
+        before = owner.get(url).json()
+        defaults = [item["id"] for item in before["items"] if item["is_default"]]
+        endpoint = url + "/bulk-delete"
+        assert other.post(endpoint, headers=ORIGIN, json=ids).status_code == 404
+        for batch, status in [
+            ([], 422),
+            ([ids[0], ids[0]], 422),
+            ([*ids, foreign_id], 404),
+            ([*ids, "missing"], 404),
+            ([*ids, defaults[0]], 409),
+            ([*ids, defaults[1]], 409),
+        ]:
+            assert (
+                owner.post(endpoint, headers=ORIGIN, json=batch).status_code == status
+            )
+            assert owner.get(url).json() == before
+        assert owner.get(zone).json()["record_count"] == 4
+        deleted = owner.post(endpoint, headers=ORIGIN, json=ids)
+        assert deleted.status_code == 200
+        assert deleted.json() == {"deleted_count": 2}
+        assert owner.get(zone).json()["record_count"] == 2
+        assert other.get(foreign).json()["total"] == 3

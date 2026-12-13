@@ -56,3 +56,14 @@ class RecordDetail(BaseModel):
 class RecordList(BaseModel):
     items: list[RecordDetail]
     total: int
+
+
+type RecordBatch = Annotated[list[RecordCreate], Field(min_length=1, max_length=500)]
+type RecordIds = Annotated[
+    list[Annotated[str, StringConstraints(min_length=1, max_length=64)]],
+    Field(min_length=1, max_length=500),
+]
+
+
+class DeletedRecords(BaseModel):
+    deleted_count: int

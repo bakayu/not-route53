@@ -11,7 +11,15 @@ from app.routers.auth import (
     ErrorResponses,
     SessionToken,
 )
-from app.schemas.dns_records import RecordCreate, RecordDetail, RecordList, RecordUpdate
+from app.schemas.dns_records import (
+    DeletedRecords,
+    RecordBatch,
+    RecordCreate,
+    RecordDetail,
+    RecordIds,
+    RecordList,
+    RecordUpdate,
+)
 from app.services import dns_records as records
 from app.services.dns_validation import InvalidRecord
 
@@ -79,7 +87,32 @@ def list_records(db: Database, token: SessionToken, zone_id: str) -> RecordList:
 def create_record(
     db: Database, token: SessionToken, zone_id: str, body: RecordCreate
 ) -> RecordDetail:
-    return records.create_record(db, token, zone_id, body)
+    return records.create_records(db, token, zone_id, [body])[0]
+
+
+@router.post(
+    "/bulk-create",
+    status_code=201,
+    response_model=list[RecordDetail],
+    responses={**MUTATION_ERRORS, **VALIDATION_ERROR, **LIMIT_ERROR},
+)
+def bulk_create(
+    db: Database, token: SessionToken, zone_id: str, body: RecordBatch
+) -> list[RecordDetail]:
+    return records.create_records(db, token, zone_id, body, bulk=True)
+
+
+@router.post(
+    "/bulk-delete",
+    response_model=DeletedRecords,
+    responses={**MUTATION_ERRORS, **VALIDATION_ERROR},
+)
+def bulk_delete(
+    db: Database, token: SessionToken, zone_id: str, body: RecordIds
+) -> DeletedRecords:
+    return DeletedRecords(
+        deleted_count=records.delete_records(db, token, zone_id, body)
+    )
 
 
 @router.get("/{record_id}", response_model=RecordDetail, responses=READ_ERRORS)
@@ -104,5 +137,5 @@ def update_record(
 def delete_record(
     db: Database, token: SessionToken, zone_id: str, record_id: str
 ) -> Response:
-    records.delete_record(db, token, zone_id, record_id)
+    records.delete_records(db, token, zone_id, [record_id])
     return Response(status_code=204)
