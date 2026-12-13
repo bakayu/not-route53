@@ -1,0 +1,19 @@
+.count {
+  display: block;
+  margin: 12px auto;
+  width: fit-content;
+  color: inherit;
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 700;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 2px;
+}
+.resources a {
+  display: block;
+  color: inherit;
+  padding-block: 8px;
+}
+.resources a + a {
+  border-top: 1px solid #dedee3;
+}

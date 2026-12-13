@@ -16,6 +16,7 @@ from app.schemas.auth import (
     ResetResult,
 )
 from app.services import auth
+from app.services.session_access import SessionRequired
 
 COOKIE_NAME = "route53_session"
 cookie = APIKeyCookie(name=COOKIE_NAME, auto_error=False)
@@ -40,10 +41,8 @@ LIMIT_ERROR: ErrorResponses = {
 
 
 def register_auth_errors(app: FastAPI) -> None:
-    @app.exception_handler(auth.SessionRequired)
-    async def missing_session(
-        _request: Request, _exc: auth.SessionRequired
-    ) -> JSONResponse:
+    @app.exception_handler(SessionRequired)
+    async def missing_session(_request: Request, _exc: SessionRequired) -> JSONResponse:
         return error_response(401, "SESSION_REQUIRED", "Sign in to continue.")
 
     @app.exception_handler(auth.DemoLimitReached)

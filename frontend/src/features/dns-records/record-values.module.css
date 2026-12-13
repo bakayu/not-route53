@@ -1,0 +1,11 @@
+.values {
+  max-height: 15rem;
+  overflow: auto;
+}
+
+.value {
+  overflow: hidden;
+  white-space: var(--record-white-space, pre);
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}

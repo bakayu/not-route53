@@ -1,0 +1,65 @@
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [master]
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        working-directory: backend
+
+jobs:
+    lint:
+        name: lint
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        steps:
+            - &checkout
+              name: Check out repository
+              uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+
+            - &setup_uv
+              name: Set up uv and Python
+              uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+              with:
+                  version: latest-known
+                  require-checksums: true
+                  python-version: "3.12"
+
+            - &install
+              name: Install locked dependencies
+              run: uv sync --locked
+
+            - name: Lint
+              run: uv run --locked ruff check .
+
+    formatting:
+        name: formatting
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        steps:
+            - *checkout
+            - *setup_uv
+            - *install
+            - name: Check formatting
+              run: uv run --locked ruff format --check .
+
+    test:
+        name: tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+
+        steps:
+            - *checkout
+            - *setup_uv
+            - *install
+            - name: Test
+              run: uv run --locked pytest

@@ -1,8 +1,9 @@
 "use client";
 
+import { AwsLogo, disclaimer } from "@/components/branding";
 import Alert from "@cloudscape-design/components/alert";
 import Button from "@cloudscape-design/components/button";
-import Container from "@cloudscape-design/components/container";
+import Checkbox from "@cloudscape-design/components/checkbox";
 import FormField from "@cloudscape-design/components/form-field";
 import Header from "@cloudscape-design/components/header";
 import Input from "@cloudscape-design/components/input";
@@ -19,6 +20,16 @@ import {
 import { api } from "@/lib/api/client";
 import styles from "./login.module.css";
 
+const orange = { default: "#ff9900", hover: "#ec8900", active: "#df8000" };
+const submitStyle = {
+  root: {
+    background: orange,
+    borderColor: orange,
+    borderRadius: "24px",
+    color: { default: "#16191f", hover: "#16191f", active: "#16191f" },
+  },
+};
+
 export function LoginForm({
   registration = false,
 }: {
@@ -27,6 +38,7 @@ export function LoginForm({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const identity = useIdentity();
   const client = useQueryClient();
@@ -64,102 +76,152 @@ export function LoginForm({
 
   return (
     <main className={styles.main}>
-      <Container
-        header={
-          <Header variant="h1">
-            {registration ? "Create demo account" : "Sign in to Route 53"}
-          </Header>
-        }
-      >
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSubmitted(true);
-            if (!pending && usernameValid && passwordValid && matches) {
-              auth.mutate({ body: { username: username.trim(), password } });
-            }
-          }}
-        >
-          <SpaceBetween size="l">
-            {auth.isError && (
-              <Alert type="error">{requestErrorMessage(auth.error)}</Alert>
-            )}
-            <FormField
-              label="Username"
-              errorText={
-                submitted && !usernameValid
-                  ? "Use 3–32 letters, numbers, periods, hyphens, or underscores."
-                  : undefined
-              }
-            >
-              <Input
-                name="username"
-                value={username}
-                onChange={({ detail }) => setUsername(detail.value)}
-                autoComplete="username"
-                disabled={pending}
-              />
-            </FormField>
-            <FormField
-              label="Password"
-              errorText={
-                submitted && !passwordValid
-                  ? "Use 8–128 characters."
-                  : undefined
-              }
-            >
-              <Input
-                name="password"
-                type="password"
-                value={password}
-                onChange={({ detail }) => setPassword(detail.value)}
-                autoComplete={
-                  registration ? "new-password" : "current-password"
+      <div className={styles.content}>
+        <div className={styles.brand}>
+          <AwsLogo width={84} />
+        </div>
+        <Alert type="info" header="Route53 Clone">
+          Use a separate username and password for this clone. Do not enter your
+          AWS credentials.
+        </Alert>
+        <div className={styles.layout}>
+          <section className={styles.card}>
+            <Header variant="h1">
+              {registration ? "Create an account" : "Sign in"}
+            </Header>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSubmitted(true);
+                if (!pending && usernameValid && passwordValid && matches) {
+                  auth.mutate({
+                    body: { username: username.trim(), password },
+                  });
                 }
-                disabled={pending}
-              />
-            </FormField>
-            {registration && (
-              <FormField
-                label="Confirm password"
-                errorText={
-                  submitted && !matches ? "Passwords must match." : undefined
-                }
-              >
-                <Input
-                  name="password-confirmation"
-                  type="password"
-                  value={confirmation}
-                  onChange={({ detail }) => setConfirmation(detail.value)}
-                  autoComplete="new-password"
-                  disabled={pending}
-                />
-              </FormField>
-            )}
-            <SpaceBetween direction="horizontal" size="m">
-              <Button formAction="submit" loading={pending}>
-                {registration ? "Create account" : "Sign in"}
-              </Button>
-              <Link
-                href={alternatePath}
-                onNavigate={(event) => {
-                  const next = new URLSearchParams(window.location.search).get(
-                    "next",
-                  );
-                  if (next !== null) {
-                    event.preventDefault();
-                    router.push(
-                      `${alternatePath}?next=${encodeURIComponent(next)}`,
-                    );
+              }}
+            >
+              <SpaceBetween size="l">
+                {auth.isError && (
+                  <Alert type="error">{requestErrorMessage(auth.error)}</Alert>
+                )}
+                <FormField
+                  label="Username"
+                  constraintText={
+                    registration
+                      ? "3–32 letters, numbers, periods, hyphens or underscores."
+                      : undefined
                   }
-                }}
-              >
-                {registration ? "Back to sign in" : "Create demo account"}
-              </Link>
-            </SpaceBetween>
-          </SpaceBetween>
-        </form>
-      </Container>
+                  errorText={
+                    submitted && !usernameValid
+                      ? "Use 3–32 letters, numbers, periods, hyphens, or underscores."
+                      : undefined
+                  }
+                >
+                  <Input
+                    name="username"
+                    value={username}
+                    onChange={({ detail }) => setUsername(detail.value)}
+                    autoComplete="username"
+                    disabled={pending}
+                  />
+                </FormField>
+                <FormField
+                  label="Password"
+                  constraintText={
+                    registration ? "8–128 characters." : undefined
+                  }
+                  errorText={
+                    submitted && !passwordValid
+                      ? "Use 8–128 characters."
+                      : undefined
+                  }
+                >
+                  <Input
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={({ detail }) => setPassword(detail.value)}
+                    autoComplete={
+                      registration ? "new-password" : "current-password"
+                    }
+                    disabled={pending}
+                  />
+                </FormField>
+                {registration && (
+                  <FormField
+                    label="Confirm password"
+                    errorText={
+                      submitted && !matches
+                        ? "Passwords must match."
+                        : undefined
+                    }
+                  >
+                    <Input
+                      name="password-confirmation"
+                      type={showPassword ? "text" : "password"}
+                      value={confirmation}
+                      onChange={({ detail }) => setConfirmation(detail.value)}
+                      autoComplete="new-password"
+                      disabled={pending}
+                    />
+                  </FormField>
+                )}
+                <Checkbox
+                  checked={showPassword}
+                  onChange={({ detail }) => setShowPassword(detail.checked)}
+                >
+                  Show password
+                </Checkbox>
+
+                <Button
+                  variant="primary"
+                  style={submitStyle}
+                  fullWidth
+                  formAction="submit"
+                  loading={pending}
+                >
+                  {registration ? "Create account" : "Sign in"}
+                </Button>
+                <Link
+                  className={styles.alternate}
+                  href={alternatePath}
+                  onNavigate={(event) => {
+                    const next = new URLSearchParams(
+                      window.location.search,
+                    ).get("next");
+                    if (next !== null) {
+                      event.preventDefault();
+                      router.push(
+                        `${alternatePath}?next=${encodeURIComponent(next)}`,
+                      );
+                    }
+                  }}
+                >
+                  {registration ? "Back to sign in" : "Create an account"}
+                </Link>
+              </SpaceBetween>
+            </form>
+          </section>
+          <video
+            className={styles.photo}
+            aria-hidden="true"
+            autoPlay
+            muted
+            loop
+            playsInline
+            poster="/pfp.webp"
+            width={640}
+            height={640}
+          >
+            <source
+              src="/pfp.mp4"
+              type="video/mp4"
+              media="(prefers-reduced-motion: no-preference)"
+            />
+          </video>
+        </div>
+      </div>
+      <footer className={styles.footer}>{disclaimer}</footer>
     </main>
   );
 }

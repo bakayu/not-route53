@@ -24,7 +24,6 @@ export function ServiceStatus() {
 
   return (
     <SpaceBetween size="l">
-      <Header variant="h1">Dashboard</Header>
       {health.isError && (
         <ConsoleFlashbar
           items={[

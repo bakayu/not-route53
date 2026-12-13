@@ -1,0 +1,23 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.filters > :first-child {
+  flex: 1 1 240px;
+  max-width: 648px;
+  min-width: 0;
+}
+
+.wrap td {
+  --record-white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

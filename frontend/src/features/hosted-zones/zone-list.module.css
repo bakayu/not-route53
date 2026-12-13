@@ -1,0 +1,9 @@
+.name,
+.name:visited {
+  color: #211f1c;
+  text-underline-offset: 3px;
+}
+.name:hover,
+.name:focus-visible {
+  color: #315eff;
+}

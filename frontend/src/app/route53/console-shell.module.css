@@ -1,25 +1,171 @@
 .header {
-  border-block-start: 4px solid #107c72;
+  position: sticky;
+  top: 0;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  gap: 12px;
+  min-height: 49px;
+  background: #f9f9f9;
+  box-shadow: inset 0 -1px #e4e1dd;
+}
+.header
+  :is(button:enabled, a:not([aria-disabled="true"])):is(
+    :hover,
+    :focus-visible
+  ) {
+  &,
+  & :is(span, svg) {
+    color: #315eff !important;
+  }
+}
+
+.identity {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-end: 16px;
+  border-inline-end: 1px solid #e4e1dd;
+}
+.servicesGrid path {
+  stroke: none !important;
+  fill: currentColor !important;
+}
+.search {
+  width: min(540px, 38vw);
+}
+.utilities {
+  min-width: 0;
+  margin-inline-start: auto;
+  flex: 0 1 450px;
+}
+@media (max-width: 700px) {
+  .header {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 8px 6px;
+  }
+  .search {
+    order: 1;
+    width: 100%;
+  }
+  .utilities {
+    flex: 1;
+    min-width: 110px;
+  }
 }
 
 .loading {
   display: grid;
   min-block-size: 75vh;
   place-items: center;
-  font-family: "Open Sans", sans-serif;
+  font-family: "Amazon Ember", "Open Sans", sans-serif;
 }
 
 .footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
   padding: 8px 24px;
-  border-block-start: 1px solid #cbd9d6;
-  background: #edf5f3;
+  border-block-start: 1px solid #e4e1dd;
+  background: #f9f9f9;
   font:
-    14px/20px "Open Sans",
+    11px/16px "Amazon Ember",
+    "Open Sans",
     sans-serif;
 }
 
 .footer a {
-  color: #155e56;
+  color: #424650;
+}
+
+/* Preserve Cloudscape's disclosure rotation and keyboard interaction. */
+.console
+  :is(
+    [role="button"][aria-expanded],
+    button:is([aria-haspopup="listbox"], [role="combobox"])
+  )
+  svg[data-awsui-icon-animated]
+  path:global(.filled) {
+  d: path("M4 6 L8 10 L12 6");
+  fill: none !important;
+  stroke: currentColor;
+  stroke-width: 1.6 !important;
+}
+
+.console [aria-label="Breadcrumbs"] a {
+  color: #211f1c !important;
+}
+
+.console [aria-label="Breadcrumbs"] a:is(:hover, :focus-visible) {
+  color: #315eff !important;
+}
+
+.console [aria-label="Breadcrumbs"] svg[aria-hidden="true"] path {
+  d: path("M10 2 L6 14");
+}
+
+.console :is(h1, h2, h3) {
+  font-family:
+    "Amazon Ember Display", "Amazon Ember", "Arial Narrow", Arial, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.console [aria-label="Service navigation"] [role="button"][aria-expanded] {
+  font-size: 14px;
+}
+
+/* TopNavigation shares the outer header's background and divider. */
+.utilities header {
+  background: transparent !important;
+  border-block-end: 0 !important;
+}
+.utilities header > div {
+  justify-content: flex-end !important;
+}
+
+/* Keep the frame and divider separate so only the divider moves. */
+.console
+  button[aria-label="Open service navigation"]
+  svg:has(> path:nth-child(3)) {
+  overflow: hidden;
+  & > path {
+    stroke-width: 1.5 !important;
+  }
+  & > path:first-child {
+    d: path("M6 3 V13");
+  }
+  & > path:nth-child(2) {
+    d: path("M2 3 H14 Q15 3 15 4 V12 Q15 13 14 13 H2 Q1 13 1 12 V4 Q1 3 2 3 Z");
+  }
+  & > path:last-child {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .console button[aria-label="Open service navigation"] svg > path:first-child,
+  .console aside [role="toolbar"] :global(.awsui-icon-panel) {
+    transition: translate 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .console
+    button[aria-label="Open service navigation"]:is(:hover, :focus-visible)
+    svg
+    > path:first-child {
+    translate: -8px;
+  }
+  .console
+    aside
+    [role="toolbar"]
+    button:is(:hover, :focus-visible)
+    :global(.awsui-icon-panel) {
+    translate: 12px;
+  }
+}
+
+.console
+  button:is([aria-haspopup="listbox"], [role="combobox"]):not(:disabled)
+  svg {
+  color: #302e2b;
 }

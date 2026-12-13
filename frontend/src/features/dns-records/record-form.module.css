@@ -1,0 +1,60 @@
+.protection {
+  border-top: 1px solid #e4e1dd;
+  padding-top: 12px;
+}
+.name {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.ttl {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ttl > :first-child {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 0 20px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.summary > div {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.summary dt {
+  color: #69645c;
+  white-space: nowrap;
+}
+.summary dd {
+  margin: 0;
+  max-width: 32ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.switchMode {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #211f1c;
+  font: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.switchMode:is(:hover, :focus-visible) {
+  color: #315eff;
+}
