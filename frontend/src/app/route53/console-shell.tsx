@@ -1,6 +1,6 @@
 "use client";
 
-import { apiReferencePath, reviewerGuideUrl } from "@/lib/documentation";
+import { apiReferencePath, useDocumentation } from "@/lib/documentation";
 import { disclaimer } from "@/components/branding";
 import { readPreference, savePreference } from "@/lib/preferences";
 import { useQuery } from "@tanstack/react-query";
@@ -57,6 +57,7 @@ export function ConsoleShell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { reviewerGuideUrl, demoUrl } = useDocumentation();
   const zonePage =
     pathname === zonesPath || pathname.startsWith(`${zonesPath}/`);
   const zoneList = pathname === zonesPath;
@@ -81,6 +82,7 @@ export function ConsoleShell({
     helpOpen,
     setHelpOpen,
     recordIds,
+    editingRecord,
     setRecordIds,
     setEditingRecord,
   } = useZoneUi();
@@ -128,6 +130,13 @@ export function ConsoleShell({
   const section = sections.find(
     ({ slug }) => pathname === `${consoleHome.href}/${slug}`,
   );
+  let demo = demoUrl(section ? "comingSoon" : "dashboard");
+  if (zoneList) demo = demoUrl("zones");
+  if (recordZone) demo = demoUrl(editingRecord ? "editRecord" : "records");
+  if (zoneForm) demo = demoUrl(zoneId ? "editZone" : "createZone");
+  if (formPage && !zoneForm)
+    demo = demoUrl(importPage ? "importZone" : "createRecords");
+
   const breadcrumbs = [{ text: "Route 53", href: consoleHome.href }];
   if (zonePage) {
     breadcrumbs.push({ text: "Hosted zones", href: zonesPath });
@@ -191,10 +200,40 @@ export function ConsoleShell({
                 <h3>More resources</h3>
                 <ul>
                   <li>
-                    <a href={reviewerGuideUrl}>Reviewer guide</a>
+                    <a href={demo} target="_blank" rel="noopener noreferrer">
+                      {recordZone && editingRecord
+                        ? "Edit a record demo"
+                        : "Open this page’s demo"}
+                    </a>
+                  </li>
+                  {recordZone && (
+                    <li>
+                      <a
+                        href={demoUrl("exportZone")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Export a zone demo
+                      </a>
+                    </li>
+                  )}
+                  <li>
+                    <a
+                      href={reviewerGuideUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Reviewer guide
+                    </a>
                   </li>
                   <li>
-                    <a href={apiReferencePath}>API reference</a>
+                    <a
+                      href={apiReferencePath}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      API reference
+                    </a>
                   </li>
                 </ul>
               </>

@@ -1,0 +1,68 @@
+---
+config:
+  theme: base
+  themeCSS: "text, tspan { font-family: Arial, sans-serif !important; }"
+  themeVariables:
+    darkMode: true
+    background: "#111827"
+    fontFamily: "Arial, sans-serif"
+    actorBkg: "#20334b"
+    actorBorder: "#547697"
+    actorTextColor: "#f1f5f9"
+    actorLineColor: "#52657e"
+    signalColor: "#91caff"
+    signalTextColor: "#e2e8f0"
+    labelBoxBkgColor: "#28405c"
+    labelBoxBorderColor: "#6084ab"
+    labelTextColor: "#e2f0ff"
+    loopTextColor: "#b9ddff"
+    noteBkgColor: "#24354c"
+    noteBorderColor: "#486384"
+    noteTextColor: "#e2e8f0"
+  sequence:
+    mirrorActors: false
+    actorMargin: 48
+    width: 156
+    height: 48
+    diagramMarginX: 24
+    diagramMarginY: 24
+    messageMargin: 32
+---
+sequenceDiagram
+    accTitle: Creating a batch of record sets
+    accDescr: FastAPI checks the request and delegates to the record service. SQLite commits all drafts together or rolls back the entire batch on failure.
+    participant UI as Browser console
+    participant API as FastAPI
+    participant Service as Record service
+    participant DB as SQLite
+
+    UI->>API: POST /bulk-create
+    Note over UI,API: Check origin and request schema
+    API->>Service: create_records
+    Service->>DB: BEGIN IMMEDIATE
+    Service->>DB: Look up token digest
+    DB-->>Service: Session and workspace
+    Service->>DB: Check zone ownership and record count
+    Note over UI,API: 401 for an expired session<br/>404 for a missing or foreign zone
+
+    loop Each draft until the first error
+        Note over Service,DB: Normalize name and validate values
+        Service->>DB: Check existing names and types
+        Service->>DB: Flush valid record set
+    end
+
+    alt All drafts pass
+        rect rgb(19, 48, 49)
+            Service->>DB: COMMIT
+            Service-->>API: Created record sets
+            API-->>UI: 201 Created
+            Note over UI,API: Refresh records, zone details<br/>and the zone list
+        end
+    else Invalid or conflicting draft
+        rect rgb(54, 33, 45)
+            Service->>DB: ROLLBACK
+            Service-->>API: Error and draft index
+            API-->>UI: 422 or 409
+            Note over UI,API: Keep drafts available for correction
+        end
+    end

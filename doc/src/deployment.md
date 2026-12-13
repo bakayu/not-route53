@@ -1,5 +1,8 @@
 # Deployment
 
+> [!NOTE]
+> This guide describes the deployment strategy I used for the Evaratus take-home project. The steps show how to reproduce it in your own Azure and GitHub accounts.
+
 The console and API run in separate containers on one Azure Linux VM. Caddy serves them at one HTTPS address and FastAPI serves Swagger at `/api/docs`. GitHub Pages hosts this guide.
 
 ## Before You Start
@@ -77,7 +80,7 @@ Look for `ROUTE53_VM_FILES_OK` in the output. Re-run this when a reviewed releas
 
 ## 3. Connect GitHub to Azure
 
-Create GitHub environments named `registry` and `production`. Set up an Azure application identity for each environment, then add an OIDC federated credential with the matching GitHub repository and environment. Restrict both environments and version tag creation to trusted releases. [GitHub OIDC setup](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect)
+Create GitHub environments named `registry` and `production`. Set up an Azure application identity for each environment, then add an OIDC federated credential with the exact subject, issuer, and audience presented by the workflow. If GitHub includes immutable owner and repository IDs in the subject, include them in the credential. Use the `registry` and `production` environment subjects for their respective identities. Restrict both environments and version tag creation to trusted releases. [GitHub OIDC setup](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect)
 
 - **Both environments:** Set Actions variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`.
 - **registry:** Set `ACR_NAME`, `ACR_HOST`, and `IMAGE_PLATFORM`. Use `linux/amd64` for x86-64 or `linux/arm64` for ARM64. Grant the registry identity `AcrPush` on the registry and Azure Reader on the registry resource if required for registry discovery.
@@ -85,7 +88,7 @@ Create GitHub environments named `registry` and `production`. Set up an Azure ap
 
 In GitHub, open **Settings > Pages** and choose **GitHub Actions** as the source. The reviewer site publishes when docs changes reach master. You can also run **Reviewer docs** from the Actions tab.
 
-## 4. Ship a Release
+## 4. Ship a Release or Upgrade
 
 Merge the deployment files into master first. Update the VM files from that revision and confirm that DNS resolves to the VM. Create and push a version tag on the reviewed commit.
 
@@ -100,8 +103,8 @@ The Release workflow runs CI, builds and publishes both images, and sends their 
 
 Open the console and run through the [reviewer walkthrough](./quick-start.md). Then check the [API reference](./api.md) and the Pages link from a signed-out browser.
 
-## If a Release Fails
+## Recovery After a Failed Release
 
 Look at the Release workflow and the VM's Compose logs. Check the active release in `/opt/route53/active.env`, the previous release in `previous.env`, and any backup in `/opt/route53/backups/`. Check the database revision before restarting an older image.
 
-The release script attempts to restart the previous images on failure when the schema revision stayed at the expected head. If a migration changed the revision, review the error and restore service with a compatible release. A backup restore can discard reviewer writes, so review and approve it separately. Copy verified backups off the VM and keep them private.
+The release script attempts to restart the active images when a failed deployment interrupted service and the old, current, and target schema revisions match. It does not roll back a successful release or downgrade the database. To ship a fix after a successful release, publish a higher version tag with code compatible with the current database. If a migration changed the revision, review the error and restore service with a compatible release. A backup restore can discard reviewer writes, so review and approve it separately. Copy verified backups off the VM and keep them private.
