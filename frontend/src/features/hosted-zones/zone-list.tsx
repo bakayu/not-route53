@@ -191,9 +191,10 @@ export function ZoneList() {
           <Header
             info={<InfoButton />}
             variant="h1"
+
             counter={
               query.data
-                ? `(${selected.length ? `${selected.length}/` : ""}${query.data.total})`
+                ? `(${selected.length ? `${selected.length}/` : ""}${collection.allPageItems.length})`
                 : undefined
             }
             actions={
